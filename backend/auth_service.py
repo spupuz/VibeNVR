@@ -67,7 +67,7 @@ async def get_current_user(
     if x_api_key:
         token_hash = hash_api_token(x_api_key)
         db_token = crud.get_api_token_by_hash(db, token_hash)
-        if db_token and db_token.is_active:
+        if db_token and db_token.is_active and not _is_api_token_expired(db_token):
             return db_token.created_by
             
     if not token:
@@ -126,7 +126,7 @@ async def get_current_user_from_query(token: str, db: Session = Depends(database
         token_hash = hash_api_token(token)
         import crud
         db_token = crud.get_api_token_by_hash(db, token_hash)
-        if db_token and db_token.is_active:
+        if db_token and db_token.is_active and not _is_api_token_expired(db_token):
             user = db_token.created_by
         else:
             raise credentials_exception
@@ -182,6 +182,22 @@ def hash_api_token(token: str) -> str:
     """Create SHA256 hash of the token"""
     return hashlib.sha256(token.encode()).hexdigest()
 
+
+def _is_api_token_expired(token: models.ApiToken) -> bool:
+    """Return True when an API token is past its expiry.
+
+    ``expires_at`` is declared ``DateTime(timezone=True)`` but SQLite round-trips
+    it as an offset-naive datetime, so normalise naive values to UTC before
+    comparing against ``datetime.now(timezone.utc)``. This avoids a TypeError
+    (and a 500) on SQLite deployments while staying correct on Postgres.
+    """
+    expires_at = token.expires_at
+    if not expires_at:
+        return False
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at <= datetime.now(timezone.utc)
+
 async def verify_api_token(
     x_api_key: Optional[str] = Header(None),
     db: Session = Depends(database.get_db)
@@ -203,7 +219,7 @@ async def verify_api_token(
         )
     
     # Check expiration
-    if token.expires_at and token.expires_at < datetime.now(timezone.utc):
+    if _is_api_token_expired(token):
         raise HTTPException(
             status_code=401,
             detail="API Key has expired"
@@ -229,7 +245,7 @@ async def verify_api_token_optional(
         return None
         
     # Check expiration
-    if token.expires_at and token.expires_at < datetime.now(timezone.utc):
+    if _is_api_token_expired(token):
         return None
 
     # Update last_used_at
