@@ -1,7 +1,7 @@
 import re
 import socket
 import ipaddress
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 
 def is_safe_host(hostname: str) -> bool:
@@ -63,11 +63,22 @@ def mask_url(text: str) -> str:
     """Mask credentials in RTSP/HTTP URLs for safe logging."""
     if not text:
         return ""
-    # Redact credentials in URLs (rtsp://user:pass@host)
-    # Supports both standard and those with special characters in the login/password
-    return re.sub(
-        r"([a-z0-9]+://[^:]+:)([^@]+)(@)", r"\1*****\3", text, flags=re.IGNORECASE
-    )
+    try:
+        parsed = urlparse(text)
+        if parsed.username is not None or parsed.password is not None:
+            # Reconstruct netloc with masked credentials
+            if parsed.password is not None:
+                netloc = f"{parsed.username}:***@{parsed.hostname}"
+            else:
+                netloc = f"{parsed.username}@{parsed.hostname}"
+            if parsed.port:
+                netloc += f":{parsed.port}"
+            # Reconstruct URL with masked credentials
+            masked = parsed._replace(netloc=netloc)
+            return urlunparse(masked)
+        return text
+    except Exception:
+        return text
 
 import os
 from cryptography.fernet import Fernet
