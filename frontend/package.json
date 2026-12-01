@@ -16,7 +16,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "clsx": "^2.1.0",
     "date-fns": "^4.1.0",
-    "i18next": "^26.2.0",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^8.2.1",
     "jmuxer": "^2.1.1",
     "lucide-react": "^0.473.0",
@@ -42,7 +42,7 @@
     "i18next-parser": "^9.4.0",
     "postcss": "^8.5.25",
     "tailwindcss": "^3.4.1",
-    "vite": "^8.1.1"
+    "vite": "^8.4.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
