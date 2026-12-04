@@ -1,4 +1,5 @@
-fastapi<0.135.0
+fastapi==0.123.10
+starlette<0.51.0
 uvicorn
 sqlalchemy
 psycopg2-binary
