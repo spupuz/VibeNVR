@@ -295,6 +295,7 @@ def _get_detailed_storage_stats(db: Session, cameras: list, allowed_ids: list | 
     ).group_by(models.Event.file_path).all()
 
     # Calculate Default Profile
+    profile_stats = {}
     default_path = "/var/lib/vibe/recordings"
     profile_stats["default"] = {
         "name": "Default Profile",
@@ -315,6 +316,7 @@ def _get_detailed_storage_stats(db: Session, cameras: list, allowed_ids: list | 
             break
 
     # Calculate Custom Profiles
+    profiles = db.query(models.StorageProfile).all()
     for p in profiles:
         if p.path == default_path:
             continue  # already handled above

@@ -646,7 +646,13 @@
     "health_apprise_urls": "状態通知用 Apprise URL",
     "test_health_apprise": "Apprise 状態通知のテスト",
     "view_apprise_docs": "構文・対応サービスガイド",
-    "apprise_override_hint": "空欄の場合、「設定 → 通知」で設定されたグローバル Apprise URL が使用されます。"
+    "apprise_override_hint": "空欄の場合、「設定 → 通知」で設定されたグローバル Apprise URL が使用されます。",
+    "import_all": "すべて選択",
+    "import_none": "すべて解除",
+    "select_all_categories": "すべてのカテゴリを選択",
+    "clear_categories": "カテゴリをクリア",
+    "select_all_targets": "すべてのターゲットを選択",
+    "clear_targets": "ターゲットをクリア"
   },
   "settings": {
     "general_preferences": "一般設定",
@@ -1163,7 +1169,11 @@
     "refresh_now": "今すぐ更新",
     "sanitized_disclaimer": "ログにはサニタイズされた出力が表示されます。リアルタイム入力は数秒遅れる場合があります。",
     "log_rotation_settings": "ログローテーション設定",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "no_logs_to_copy": "コピーするログがありません",
+    "copy_success": "ログをクリップボードにコピーしました",
+    "copy_failed": "ログのコピーに失敗しました",
+    "copy_logs": "ログをコピー"
   },
   "about": {
     "paragraph2": "VibeNVR は、強力な機能と美しいデザインの間のギャップを埋めます。最新のスタック (React、Python FastAPI、OpenCV) で構築されており、軽量かつ高速で、毎日楽しく使用できます。",
@@ -1287,7 +1297,8 @@
     "archival_interval": "アーカイブ間隔 (時間)",
     "storage_enable_archival": "自動アーカイブを有効にする",
     "archival_enable_desc": "有効にすると、システムは古い録画を割り当てられたストレージ プロファイル (階層 2) に自動的に移動します。",
-    "stream_mse": "MSEを強制する"
+    "stream_mse": "MSEを強制する",
+    "update_rejected": "更新が拒否されました"
   },
   "telemetry_notes": {
     "random_uuid_gen": "ランダムUUID",
@@ -1458,7 +1469,8 @@
     "sso.title": "シングルサインオン (SSO)",
     "sso.linked": "リンク済み",
     "sso.status_linked": "アカウントは{{provider}}にリンクされています。",
-    "sso.status_unlinked": "簡単にログインできるように、アカウントを{{provider}}にリンクしてください。"
+    "sso.status_unlinked": "簡単にログインできるように、アカウントを{{provider}}にリンクしてください。",
+    "upload_avatar": "アバターをアップロード"
   },
   "settings_go2rtc": {
     "activation": "go2rtc ゲートウェイを使用する",

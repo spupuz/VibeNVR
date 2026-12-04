@@ -646,7 +646,13 @@
     "health_apprise_urls": "URL(s) de Apprise para alertas de estado",
     "test_health_apprise": "Probar estado de la cámara",
     "view_apprise_docs": "Guía de sintaxis y proveedores",
-    "apprise_override_hint": "Si se deja vacío, se utilizarán las URL globales de Apprise configuradas en Configuración → Notificaciones."
+    "apprise_override_hint": "Si se deja vacío, se utilizarán las URL globales de Apprise configuradas en Configuración → Notificaciones.",
+    "import_all": "Seleccionar todo",
+    "import_none": "Deseleccionar todo",
+    "select_all_categories": "Seleccionar todas las categorías",
+    "clear_categories": "Limpiar categorías",
+    "select_all_targets": "Seleccionar todos los objetivos",
+    "clear_targets": "Limpiar objetivos"
   },
   "settings": {
     "general_preferences": "Preferencias generales",
@@ -1163,7 +1169,11 @@
     "refresh_now": "Actualizar ahora",
     "sanitized_disclaimer": "Los registros muestran resultados desinfectados. Las entradas en tiempo real pueden retrasarse unos segundos.",
     "log_rotation_settings": "Configuración de rotación de registros",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "no_logs_to_copy": "No hay registros para copiar",
+    "copy_success": "Registros copiados al portapapeles",
+    "copy_failed": "Error al copiar los registros",
+    "copy_logs": "Copiar registros"
   },
   "about": {
     "paragraph2": "VibeNVR cierra la brecha entre funciones potentes y un hermoso diseño. Está construido con una pila moderna (React, Python FastAPI, OpenCV) para que sea liviano, rápido y divertido de usar todos los días.",
@@ -1287,7 +1297,8 @@
     "archival_interval": "Intervalo de archivo (horas)",
     "storage_enable_archival": "Habilitar el archivo automático",
     "archival_enable_desc": "Cuando esté habilitado, el sistema moverá automáticamente las grabaciones antiguas a sus perfiles de almacenamiento asignados (Nivel 2).",
-    "stream_mse": "Forzar MSE"
+    "stream_mse": "Forzar MSE",
+    "update_rejected": "Actualización rechazada"
   },
   "telemetry_notes": {
     "random_uuid_gen": "UUID aleatorio generado al inicio",
@@ -1458,7 +1469,8 @@
     "sso.title": "Inicio de sesión único (SSO)",
     "sso.linked": "VINCULADO",
     "sso.status_linked": "Su cuenta está vinculada a {{provider}}.",
-    "sso.status_unlinked": "Vincule su cuenta a {{provider}} para facilitar el inicio de sesión."
+    "sso.status_unlinked": "Vincule su cuenta a {{provider}} para facilitar el inicio de sesión.",
+    "upload_avatar": "Subir avatar"
   },
   "settings_go2rtc": {
     "activation": "Utilice la puerta de enlace go2rtc",

@@ -646,7 +646,13 @@
     "health_apprise_urls": "Apprise-URLs für Statusmeldungen",
     "test_health_apprise": "Kamerastatus testen",
     "view_apprise_docs": "Syntax- und Anbieter-Leitfaden",
-    "apprise_override_hint": "Wenn leer gelassen, werden die globalen Apprise-URLs unter Einstellungen → Benachrichtigungen verwendet."
+    "apprise_override_hint": "Wenn leer gelassen, werden die globalen Apprise-URLs unter Einstellungen → Benachrichtigungen verwendet.",
+    "import_all": "Alle auswählen",
+    "import_none": "Keine auswählen",
+    "select_all_categories": "Alle Kategorien auswählen",
+    "clear_categories": "Kategorien leeren",
+    "select_all_targets": "Alle Ziele auswählen",
+    "clear_targets": "Ziele leeren"
   },
   "settings": {
     "general_preferences": "Allgemeine Einstellungen",
@@ -1163,7 +1169,11 @@
     "refresh_now": "Jetzt aktualisieren",
     "sanitized_disclaimer": "Protokolle zeigen eine bereinigte Ausgabe. Echtzeiteingaben können sich um einige Sekunden verzögern.",
     "log_rotation_settings": "Protokollrotationseinstellungen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "no_logs_to_copy": "Keine Protokolle zum Kopieren",
+    "copy_success": "Protokolle in die Zwischenablage kopiert",
+    "copy_failed": "Kopieren der Protokolle fehlgeschlagen",
+    "copy_logs": "Protokolle kopieren"
   },
   "about": {
     "paragraph2": "VibeNVR schließt die Lücke zwischen leistungsstarken Funktionen und schönem Design. Es ist mit einem modernen Stack (React, Python FastAPI, OpenCV) aufgebaut, um leichtgewichtig und schnell zu sein und jeden Tag Freude zu bereiten.",
@@ -1287,7 +1297,8 @@
     "archival_interval": "Archivierungsintervall (Stunden)",
     "storage_enable_archival": "Aktivieren Sie die automatische Archivierung",
     "archival_enable_desc": "Wenn diese Option aktiviert ist, verschiebt das System alte Aufzeichnungen automatisch in die ihnen zugewiesenen Speicherprofile (Stufe 2).",
-    "stream_mse": "MSE erzwingen"
+    "stream_mse": "MSE erzwingen",
+    "update_rejected": "Aktualisierung abgelehnt"
   },
   "telemetry_notes": {
     "random_uuid_gen": "Zufällige UUID",
@@ -1458,7 +1469,8 @@
     "sso.title": "Single Sign-On (SSO)",
     "sso.linked": "VERKNÜPFT",
     "sso.status_linked": "Ihr Konto ist mit {{provider}} verknüpft.",
-    "sso.status_unlinked": "Verknüpfen Sie Ihr Konto mit {{provider}} für eine einfache Anmeldung."
+    "sso.status_unlinked": "Verknüpfen Sie Ihr Konto mit {{provider}} für eine einfache Anmeldung.",
+    "upload_avatar": "Avatar hochladen"
   },
   "settings_go2rtc": {
     "activation": "Verwenden Sie das go2rtc-Gateway",

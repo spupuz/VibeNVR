@@ -646,7 +646,13 @@
     "health_apprise_urls": "URL(s) Apprise pour alertes d'état",
     "test_health_apprise": "Tester l'état de la caméra",
     "view_apprise_docs": "Guide de syntaxe et des fournisseurs",
-    "apprise_override_hint": "Si laissé vide, les URL globales d'Apprise configurées dans Paramètres → Notifications seront utilisées."
+    "apprise_override_hint": "Si laissé vide, les URL globales d'Apprise configurées dans Paramètres → Notifications seront utilisées.",
+    "import_all": "Tout sélectionner",
+    "import_none": "Tout désélectionner",
+    "select_all_categories": "Sélectionner toutes les catégories",
+    "clear_categories": "Effacer les catégories",
+    "select_all_targets": "Sélectionner toutes les cibles",
+    "clear_targets": "Effacer les cibles"
   },
   "settings": {
     "general_preferences": "Préférences générales",
@@ -1163,7 +1169,11 @@
     "refresh_now": "Actualiser maintenant",
     "sanitized_disclaimer": "Les journaux affichent une sortie nettoyée (sans données sensibles). Les entrées en temps réel peuvent être retardées de quelques secondes.",
     "log_rotation_settings": "Paramètres de rotation des journaux",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "no_logs_to_copy": "Aucun journal à copier",
+    "copy_success": "Journaux copiés dans le presse-papiers",
+    "copy_failed": "Échec de la copie des journaux",
+    "copy_logs": "Copier les journaux"
   },
   "about": {
     "paragraph2": "VibeNVR comble le fossé entre des fonctionnalités puissantes et un design élégant. Il est construit avec une pile moderne (React, Python FastAPI, OpenCV) pour être léger, rapide et agréable à utiliser au quotidien.",
@@ -1287,7 +1297,8 @@
     "archival_interval": "Intervalle d'archivage (heures)",
     "storage_enable_archival": "Activer l'archivage automatique",
     "archival_enable_desc": "Lorsqu'il est activé, le système déplacera automatiquement les anciens enregistrements vers leurs profils de stockage attribués (niveau 2).",
-    "stream_mse": "Forcer le MSE"
+    "stream_mse": "Forcer le MSE",
+    "update_rejected": "Mise à jour rejetée"
   },
   "telemetry_notes": {
     "random_uuid_gen": "UUID généré de manière aléatoire au démarrage",
@@ -1458,7 +1469,8 @@
     "sso.title": "Authentification unique (SSO)",
     "sso.linked": "LIÉ",
     "sso.status_linked": "Votre compte est lié à {{provider}}.",
-    "sso.status_unlinked": "Liez votre compte à {{provider}} pour une connexion facile."
+    "sso.status_unlinked": "Liez votre compte à {{provider}} pour une connexion facile.",
+    "upload_avatar": "Téléverser un avatar"
   },
   "settings_go2rtc": {
     "activation": "Utiliser la passerelle go2rtc",
