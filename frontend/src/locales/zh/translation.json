@@ -646,7 +646,13 @@
     "health_apprise_urls": "状态通知 Apprise 网址",
     "test_health_apprise": "测试 Apprise 状态通知",
     "view_apprise_docs": "语法与服务支持指南",
-    "apprise_override_hint": "如果留空，将使用在“设置 → 通知”中配置的全局 Apprise 网址。"
+    "apprise_override_hint": "如果留空，将使用在“设置 → 通知”中配置的全局 Apprise 网址。",
+    "import_all": "全选",
+    "import_none": "全不选",
+    "select_all_categories": "选择所有类别",
+    "clear_categories": "清除类别",
+    "select_all_targets": "选择所有目标",
+    "clear_targets": "清除目标"
   },
   "settings": {
     "general_preferences": "常规首选项",
@@ -1163,7 +1169,11 @@
     "refresh_now": "立即刷新",
     "sanitized_disclaimer": "日志显示经过净化的输出。实时输入可能会延迟几秒钟。",
     "log_rotation_settings": "日志轮换设置",
-    "cancel": "取消"
+    "cancel": "取消",
+    "no_logs_to_copy": "没有可复制的日志",
+    "copy_success": "日志已复制到剪贴板",
+    "copy_failed": "复制日志失败",
+    "copy_logs": "复制日志"
   },
   "about": {
     "paragraph2": "VibeNVR 弥合了强大功能和精美设计之间的差距。它采用现代堆栈（React、Python FastAPI、OpenCV）构建，轻量、快速且每天使用起来很愉快。",
@@ -1287,7 +1297,8 @@
     "archival_interval": "归档间隔（小时）",
     "storage_enable_archival": "启用自动存档",
     "archival_enable_desc": "启用后，系统将自动将旧录音移至指定的存储配置文件（第 2 层）。",
-    "stream_mse": "强制均方误差"
+    "stream_mse": "强制均方误差",
+    "update_rejected": "更新被拒绝"
   },
   "telemetry_notes": {
     "random_uuid_gen": "随机 UUID",
@@ -1458,7 +1469,8 @@
     "sso.title": "单点登录 (SSO)",
     "sso.linked": "已链接",
     "sso.status_linked": "您的帐户已链接到 {{provider}}。",
-    "sso.status_unlinked": "将您的帐户链接到 {{provider}} 以便轻松登录。"
+    "sso.status_unlinked": "将您的帐户链接到 {{provider}} 以便轻松登录。",
+    "upload_avatar": "上传头像"
   },
   "settings_go2rtc": {
     "activation": "使用go2rtc网关",

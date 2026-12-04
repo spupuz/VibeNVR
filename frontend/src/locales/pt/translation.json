@@ -646,7 +646,13 @@
     "health_apprise_urls": "URLs do Apprise para alertas de status",
     "test_health_apprise": "Testar status da câmera",
     "view_apprise_docs": "Guia de sintaxe e provedores",
-    "apprise_override_hint": "Se deixado em branco, os URLs globais do Apprise configurados em Configurações → Notificações serão usados."
+    "apprise_override_hint": "Se deixado em branco, os URLs globais do Apprise configurados em Configurações → Notificações serão usados.",
+    "import_all": "Selecionar tudo",
+    "import_none": "Desmarcar tudo",
+    "select_all_categories": "Selecionar todas as categorias",
+    "clear_categories": "Limpar categorias",
+    "select_all_targets": "Selecionar todos os alvos",
+    "clear_targets": "Limpar alvos"
   },
   "settings": {
     "general_preferences": "Preferências gerais",
@@ -1163,7 +1169,11 @@
     "refresh_now": "Atualizar Agora",
     "sanitized_disclaimer": "Os logs mostram saída higienizada. As entradas em tempo real podem ser atrasadas por alguns segundos.",
     "log_rotation_settings": "Configurações de rotação de log",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "no_logs_to_copy": "Nenhum registo para copiar",
+    "copy_success": "Registos copiados para a área de transferência",
+    "copy_failed": "Falha ao copiar os registos",
+    "copy_logs": "Copiar registos"
   },
   "about": {
     "paragraph2": "O VibeNVR preenche a lacuna entre recursos poderosos e um design bonito. Ele foi construído com uma pilha moderna (React, Python FastAPI, OpenCV) para ser leve, rápido e divertido de usar todos os dias.",
@@ -1287,7 +1297,8 @@
     "archival_interval": "Intervalo de arquivamento (horas)",
     "storage_enable_archival": "Habilitar arquivamento automático",
     "archival_enable_desc": "Quando ativado, o sistema moverá automaticamente as gravações antigas para os perfis de armazenamento atribuídos (Nível 2).",
-    "stream_mse": "Forçar MSE"
+    "stream_mse": "Forçar MSE",
+    "update_rejected": "Atualização rejeitada"
   },
   "telemetry_notes": {
     "random_uuid_gen": "UUID aleatório",
@@ -1458,7 +1469,8 @@
     "sso.title": "Single Sign-On (SSO)",
     "sso.linked": "VINCULADO",
     "sso.status_linked": "Sua conta está vinculada ao {{provider}}.",
-    "sso.status_unlinked": "Vincule sua conta ao {{provider}} para facilitar o login."
+    "sso.status_unlinked": "Vincule sua conta ao {{provider}} para facilitar o login.",
+    "upload_avatar": "Carregar avatar"
   },
   "settings_go2rtc": {
     "activation": "Use o gateway go2rtc",

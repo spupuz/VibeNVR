@@ -646,7 +646,13 @@
     "health_apprise_urls": "URL Apprise per avvisi di stato",
     "test_health_apprise": "Testa stato telecamera",
     "view_apprise_docs": "Guida sintassi e provider",
-    "apprise_override_hint": "Se lasciato vuoto, verranno utilizzati gli URL Apprise globali configurati in Impostazioni → Notifiche."
+    "apprise_override_hint": "Se lasciato vuoto, verranno utilizzati gli URL Apprise globali configurati in Impostazioni → Notifiche.",
+    "import_all": "Seleziona tutto",
+    "import_none": "Deseleziona tutto",
+    "select_all_categories": "Seleziona tutte le categorie",
+    "clear_categories": "Pulisci categorie",
+    "select_all_targets": "Seleziona tutti i target",
+    "clear_targets": "Pulisci target"
   },
   "settings": {
     "general_preferences": "Preferenze Generali",
@@ -1163,7 +1169,11 @@
     "refresh_now": "Aggiorna Ora",
     "sanitized_disclaimer": "I registri mostrano un output ripulito. Gli inserimenti in tempo reale potrebbero subire un ritardo di alcuni secondi.",
     "log_rotation_settings": "Impostazioni di rotazione dei registri",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "no_logs_to_copy": "Nessun log da copiare",
+    "copy_success": "Log copiati negli appunti",
+    "copy_failed": "Copia dei log non riuscita",
+    "copy_logs": "Copia log"
   },
   "about": {
     "subtitle": "Il Network Video Recorder Moderno, Performante ed Elegante",
@@ -1287,7 +1297,8 @@
     "no_data": "Nessun dato disponibile.",
     "archival_interval": "Intervallo di archiviazione (ore)",
     "storage_enable_archival": "Abilita archiviazione automatica",
-    "archival_enable_desc": "Se abilitato, il sistema sposterà automaticamente le vecchie registrazioni nei profili di archiviazione assegnati (Livello 2)."
+    "archival_enable_desc": "Se abilitato, il sistema sposterà automaticamente le vecchie registrazioni nei profili di archiviazione assegnati (Livello 2).",
+    "update_rejected": "Aggiornamento rifiutato"
   },
   "telemetry_notes": {
     "random_uuid_gen": "UUID casuale generato all'avvio",
@@ -1458,7 +1469,8 @@
     "sso.title": "Single Sign-On (SSO)",
     "sso.linked": "COLLEGATO",
     "sso.status_linked": "Il tuo account è collegato a {{provider}}.",
-    "sso.status_unlinked": "Collega il tuo account a {{provider}} per un facile accesso."
+    "sso.status_unlinked": "Collega il tuo account a {{provider}} per un facile accesso.",
+    "upload_avatar": "Carica avatar"
   },
   "settings_go2rtc": {
     "activation": "Proxy di Rete (Gateway go2rtc)",
