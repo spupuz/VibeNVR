@@ -176,6 +176,7 @@ export const CameraCard = memo(({ camera, onDelete, onEdit, onToggleActive, isSe
                             }}
                             className="p-2 hover:bg-muted text-muted-foreground hover:text-foreground rounded-lg transition-colors flex items-center justify-center min-h-[44px] min-w-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                             title={t('camera.export', 'Export camera settings')}
+                            aria-label={t('camera.export', 'Export camera settings')}
                         >
                             <Download className="w-5 h-5" />
                         </button>
