@@ -306,6 +306,7 @@ export const GroupsManager = ({ cameras, onUpdate }) => {
                                     </div>
                                     <Toggle
                                         compact={true}
+                                        label={t('timeline.toggle_motion', 'Toggle Motion Detection for Group')}
                                         checked={group.cameras.length > 0 && group.cameras.every(c => c.recording_mode !== 'Off')}
                                         onChange={(val) => handleAction(group.id, val ? 'enable_motion' : 'disable_motion')}
                                     />

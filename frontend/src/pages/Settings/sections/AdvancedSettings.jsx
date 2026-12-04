@@ -218,6 +218,7 @@ export const AdvancedSettings = ({
                     </div>
                     <div className="col-span-2">
                         <Toggle
+                            label={t('settings_forms.adv_verb_logs', 'Verbose Engine Logs')}
                             checked={globalSettings.opt_verbose_engine_logs}
                             onChange={val => setGlobalSettings({ ...globalSettings, opt_verbose_engine_logs: val })}
                         />
