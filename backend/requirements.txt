@@ -1,4 +1,6 @@
-fastapi
+# Pin compatible FastAPI/Starlette versions; newer Starlette breaks FastAPI telemetry middleware at runtime.
+fastapi==0.123.10
+starlette<0.51.0
 uvicorn
 sqlalchemy
 psycopg2-binary
