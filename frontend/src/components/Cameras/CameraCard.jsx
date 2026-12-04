@@ -62,9 +62,10 @@ export const CameraCard = memo(({ camera, onDelete, onEdit, onToggleActive, isSe
                     {user?.role === 'admin' && (
                         <div className="flex-shrink-0">
                             <Toggle
+                                compact={true}
+                                label={t('cameras.active', 'Active')}
                                 checked={camera.is_active}
                                 onChange={() => onToggleActive(camera)}
-                                compact={true}
                             />
                         </div>
                     )}
