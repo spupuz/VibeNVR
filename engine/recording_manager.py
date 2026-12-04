@@ -157,23 +157,12 @@ class RecordingManager:
                     # use_editlist=0 prevents FFmpeg from writing empty edits that cause duration accumulation across segments.
                     out_container = av.open(full_path, mode='w', format='mp4', 
                                             options={'movflags': '+faststart', 'use_editlist': '0'})
-                    # We must NOT use add_stream_from_template because it copies the AVStream struct, 
-                    # which includes the 'duration' and 'start_time' of the long-running stream connection.
-                    # This causes the MP4 muxer to write accumulated durations (1m, 2m, 3m, etc.) for segmented files.
+                    # add_stream(codec_name) opens an encoder (libx264/libx265) whose own global
+                    # header replaces the camera's parameter sets in avcC/hvcC. Browsers then decode
+                    # with the encoder's SPS/PPS and fail on the first P-frame (HEVC). template= copies
+                    # codec parameters from the input stream without creating an encoder.
                     in_vid = self.stream_reader.video_stream
-                    out_vid = out_container.add_stream(in_vid.name)
-                    if in_vid.codec_context.width:
-                        out_vid.width = in_vid.codec_context.width
-                    if in_vid.codec_context.height:
-                        out_vid.height = in_vid.codec_context.height
-                    if in_vid.codec_context.pix_fmt:
-                        out_vid.pix_fmt = in_vid.codec_context.pix_fmt
-                        
-                    if in_vid.codec_context.extradata:
-                        out_vid.codec_context.extradata = in_vid.codec_context.extradata
-                    elif getattr(self.stream_reader, 'last_headers', None):
-                        out_vid.codec_context.extradata = self.stream_reader.last_headers
-                    out_vid.time_base = in_vid.time_base
+                    out_vid = out_container.add_stream(template=in_vid)
                     
                     if self.stream_reader.audio_stream and self.config.get('record_audio'):
                         in_aud = self.stream_reader.audio_stream
@@ -203,6 +192,8 @@ class RecordingManager:
                         
                     # Deep copy the packet to avoid modifying the shared instance across threads
                     packet = av.Packet(bytes(original_packet))
+                    # Without this flag the MP4 muxer omits stss and every sample is treated as a sync sample
+                    packet.is_keyframe = getattr(original_packet, 'is_keyframe', False)
                     packet.pts = original_packet.pts
                     packet.dts = original_packet.dts
                     if original_packet.time_base is not None:
