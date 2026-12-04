@@ -288,6 +288,9 @@ async def get_logs(
                 # Prefix if displaying all
                 display_line = f"[{svc_name.upper()}] {clean_line}" if service == 'all' else clean_line
                 redacted = redact_line(display_line)
+                # Filter after redaction so search matches exactly what users can see.
+                if search and search.casefold() not in redacted.casefold():
+                    continue
                 
                 # Extract timestamp for sorting
                 # Extract timestamp for sorting
