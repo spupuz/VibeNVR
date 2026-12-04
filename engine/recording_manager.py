@@ -163,6 +163,8 @@ class RecordingManager:
                     # codec parameters from the input stream without creating an encoder.
                     in_vid = self.stream_reader.video_stream
                     out_vid = out_container.add_stream(template=in_vid)
+                    if not out_vid.codec_context.extradata and getattr(self.stream_reader, 'last_headers', None):
+                        out_vid.codec_context.extradata = self.stream_reader.last_headers
                     
                     if self.stream_reader.audio_stream and self.config.get('record_audio'):
                         in_aud = self.stream_reader.audio_stream
