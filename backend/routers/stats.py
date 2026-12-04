@@ -294,6 +294,9 @@ def _get_detailed_storage_stats(db: Session, cameras: list, allowed_ids: list | 
         func.sum(models.Event.file_size)
     ).group_by(models.Event.file_path).all()
 
+    profile_stats = {}
+    profiles = db.query(models.StorageProfile).all()
+
     # Calculate Default Profile
     default_path = "/var/lib/vibe/recordings"
     profile_stats["default"] = {
