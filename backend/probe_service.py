@@ -34,8 +34,9 @@ def probe_stream(rtsp_url: str, rtsp_transport: str = "tcp"):
     from urllib.parse import urlparse
     try:
         parsed = urlparse(rtsp_url)
-        if not utils.is_safe_host(parsed.hostname):
-            logger.error(f"Unsafe RTSP host blocked: {parsed.hostname}")
+        hostname = parsed.hostname
+        if not hostname or not utils.is_safe_camera_host(hostname):
+            logger.error(f"Unsafe RTSP host blocked: {hostname}")
             return None
     except Exception as e:
         logger.error(f"Invalid RTSP URL: {e}")

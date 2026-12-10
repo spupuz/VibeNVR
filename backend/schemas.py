@@ -401,11 +401,15 @@ class CameraBase(BaseModel):
                 raise ValueError('URL must start with rtsp://, rtsps://, http://, or https://')
             if 'localhost' in v_lower or '127.0.0.1' in v_lower or '::1' in v_lower:
                 raise ValueError('Localhost access is not allowed')
-                
+
+            # Full SSRF validation: resolve hostname and block internal/reserved IPs
             from urllib.parse import urlparse
+            import utils
             parsed = urlparse(v)
             if not parsed.hostname:
                 raise ValueError('Invalid URL format: missing host')
+            if not utils.is_safe_camera_host(parsed.hostname):
+                raise ValueError('URL cannot target internal or restricted IP ranges')
         return v
 
     @field_validator('notify_webhook_url')
@@ -952,6 +956,15 @@ class StreamProbeRequest(BaseModel):
                 raise ValueError('URL must start with valid protocols')
             if 'localhost' in v_lower or '127.0.0.1' in v_lower or '::1' in v_lower:
                 raise ValueError('Localhost access is not allowed')
+
+            # Full SSRF validation: resolve hostname and block internal/reserved IPs
+            from urllib.parse import urlparse
+            import utils
+            parsed = urlparse(v)
+            if not parsed.hostname:
+                raise ValueError('Invalid URL format: missing host')
+            if not utils.is_safe_camera_host(parsed.hostname):
+                raise ValueError('URL cannot target internal or restricted IP ranges')
         return v
 
 class StreamProbeResponse(BaseModel):

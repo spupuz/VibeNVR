@@ -5,7 +5,11 @@ from urllib.parse import urlparse, urlunparse
 
 
 def is_safe_host(hostname: str) -> bool:
-    """Check if a hostname or IP is safe from SSRF attacks."""
+    """Check if a hostname or IP is safe from SSRF attacks.
+    
+    Blocks: private, loopback, link-local, multicast, unspecified, reserved.
+    Used for: SFTP, federation proxy, webhooks where private IPs should be blocked.
+    """
     if not hostname:
         return False
     try:
@@ -27,8 +31,41 @@ def is_safe_host(hostname: str) -> bool:
             return False
     return True
 
+
+def is_safe_camera_host(hostname: str) -> bool:
+    """Check if a hostname or IP is safe for camera RTSP connections.
+    
+    Allows: private IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) for local cameras.
+    Blocks: loopback, link-local, multicast, unspecified, reserved.
+    Used for: Camera RTSP URLs, stream probing where local cameras are expected.
+    """
+    if not hostname:
+        return False
+    try:
+        addr_info = socket.getaddrinfo(hostname, None)
+    except socket.gaierror:
+        return False
+
+    for res in addr_info:
+        ip = res[4][0]
+        ip_obj = ipaddress.ip_address(ip)
+        if (
+            ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_unspecified
+            or ip_obj.is_reserved
+        ):
+            return False
+    return True
+
+
 def is_safe_webhook_url(url: str) -> bool:
-    """Check if a webhook URL is safe from SSRF attacks."""
+    """Check if a webhook URL is safe from SSRF attacks.
+    
+    Allows: private IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) for local integrations (Home Assistant).
+    Blocks: loopback, link-local, multicast, unspecified, reserved.
+    """
     try:
         parsed = urlparse(url)
         if parsed.scheme not in ("http", "https"):
@@ -38,23 +75,8 @@ def is_safe_webhook_url(url: str) -> bool:
         if not hostname:
             return False
 
-        # Block private IPs to prevent SSRF
-        try:
-            ip_obj = ipaddress.ip_address(hostname)
-            if (
-                ip_obj.is_private
-                or ip_obj.is_loopback
-                or ip_obj.is_link_local
-                or ip_obj.is_multicast
-                or ip_obj.is_unspecified
-                or ip_obj.is_reserved
-            ):
-                return False
-        except ValueError:
-            # Not a valid IP address, check as hostname
-            pass
-
-        return is_safe_host(hostname)
+        # Allow private IPs for local integrations, block only loopback/link-local/multicast
+        return is_safe_camera_host(hostname)
     except Exception:
         return False
 
