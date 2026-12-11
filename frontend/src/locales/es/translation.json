@@ -652,7 +652,10 @@
     "select_all_categories": "Seleccionar todas las categorías",
     "clear_categories": "Limpiar categorías",
     "select_all_targets": "Seleccionar todos los objetivos",
-    "clear_targets": "Limpiar objetivos"
+    "clear_targets": "Limpiar objetivos",
+    "overnight_badge": "Nocturno (+1d)",
+    "add_window": "Añadir franja horaria",
+    "remove_window": "Eliminar franja horaria"
   },
   "settings": {
     "general_preferences": "Preferencias generales",

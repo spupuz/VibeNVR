@@ -161,6 +161,7 @@ class Camera(Base):
     schedule_sunday = Column(Boolean, default=True)
     schedule_sunday_start = Column(String, default="00:00")
     schedule_sunday_end = Column(String, default="23:59")
+    schedule_windows = Column(String, nullable=True)  # JSON object: {"monday": [{"start": "00:00", "end": "23:59"}], ...}
 
     # AI & Tracking
     ai_enabled = Column(Boolean, default=False)

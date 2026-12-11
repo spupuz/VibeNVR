@@ -652,7 +652,10 @@
     "select_all_categories": "すべてのカテゴリを選択",
     "clear_categories": "カテゴリをクリア",
     "select_all_targets": "すべてのターゲットを選択",
-    "clear_targets": "ターゲットをクリア"
+    "clear_targets": "ターゲットをクリア",
+    "overnight_badge": "夜間 (+1日)",
+    "add_window": "時間帯を追加",
+    "remove_window": "時間帯を削除"
   },
   "settings": {
     "general_preferences": "一般設定",

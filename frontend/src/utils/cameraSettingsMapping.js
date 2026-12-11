@@ -30,6 +30,7 @@ export const CATEGORY_FIELD_MAP = {
         'notify_health_telegram', 'notify_health_webhook', 'notify_attach_image_email', 'notify_attach_image_telegram'
     ],
     schedule: [
+        'schedule_windows',
         'schedule_monday', 'schedule_monday_start', 'schedule_monday_end',
         'schedule_tuesday', 'schedule_tuesday_start', 'schedule_tuesday_end',
         'schedule_wednesday', 'schedule_wednesday_start', 'schedule_wednesday_end',

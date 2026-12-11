@@ -352,6 +352,9 @@ def migrate():
             logger.warning(f"Migration v1.28.0 warning: {e}")
             conn.rollback()
 
+    # Multi-window & overnight schedule support
+    add_column_if_not_exists(engine, "cameras", "schedule_windows", "VARCHAR")
+
 if __name__ == "__main__":
     logger.info("Starting migration...")
     migrate()

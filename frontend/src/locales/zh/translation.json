@@ -652,7 +652,10 @@
     "select_all_categories": "选择所有类别",
     "clear_categories": "清除类别",
     "select_all_targets": "选择所有目标",
-    "clear_targets": "清除目标"
+    "clear_targets": "清除目标",
+    "overnight_badge": "跨夜 (+1天)",
+    "add_window": "添加时间段",
+    "remove_window": "删除时间段"
   },
   "settings": {
     "general_preferences": "常规首选项",

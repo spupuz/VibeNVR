@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import { Toggle, SelectField, Slider, InputField, SectionHeader } from '../../../ui/FormControls';
 import { Button } from '../../../ui/Button';
 import { useToast } from '../../../../contexts/ToastContext';
@@ -10,6 +10,41 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
     const { showToast } = useToast();
     const isAiEnabledGlobally = globalSettings?.ai_enabled?.value === 'true' || globalSettings?.ai_enabled === true || globalSettings?.ai_enabled === "true";
     const isAiDisabledGlobally = !isAiEnabledGlobally;
+
+    const getParsedScheduleWindows = () => {
+        if (!newCamera.schedule_windows) return {};
+        try {
+            const parsed = typeof newCamera.schedule_windows === 'string'
+                ? JSON.parse(newCamera.schedule_windows)
+                : newCamera.schedule_windows;
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+            return {};
+        }
+    };
+
+    const getDayWindows = (dayLower) => {
+        const parsed = getParsedScheduleWindows();
+        if (Array.isArray(parsed[dayLower]) && parsed[dayLower].length > 0) {
+            return parsed[dayLower];
+        }
+        return [{
+            start: newCamera[`schedule_${dayLower}_start`] || '00:00',
+            end: newCamera[`schedule_${dayLower}_end`] || '23:59'
+        }];
+    };
+
+    const updateDayWindows = (dayLower, windows) => {
+        const parsed = getParsedScheduleWindows();
+        const nextParsed = { ...parsed, [dayLower]: windows };
+        const first = windows[0] || { start: '00:00', end: '23:59' };
+        setNewCamera(prev => ({
+            ...prev,
+            schedule_windows: JSON.stringify(nextParsed),
+            [`schedule_${dayLower}_start`]: first.start,
+            [`schedule_${dayLower}_end`]: first.end
+        }));
+    };
 
     return (
         <div className="space-y-6">
@@ -35,15 +70,20 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
                             size="sm"
                             onClick={() => {
                                 const monActive = newCamera.schedule_monday !== false;
-                                const monStart = newCamera.schedule_monday_start || "00:00";
-                                const monEnd = newCamera.schedule_monday_end || "23:59";
+                                const monWindows = getDayWindows('monday');
+                                const monStart = monWindows[0]?.start || "00:00";
+                                const monEnd = monWindows[0]?.end || "23:59";
 
+                                const parsed = getParsedScheduleWindows();
+                                const nextParsed = { ...parsed, monday: monWindows };
                                 const updates = {};
                                 ['tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].forEach(day => {
                                     updates[`schedule_${day}`] = monActive;
                                     updates[`schedule_${day}_start`] = monStart;
                                     updates[`schedule_${day}_end`] = monEnd;
+                                    nextParsed[day] = monWindows.map(w => ({ ...w }));
                                 });
+                                updates.schedule_windows = JSON.stringify(nextParsed);
                                 setNewCamera(prev => ({ ...prev, ...updates }));
                                 showToast(t('cameras.copied_monday_settings', 'Copied Monday settings to all days'), 'success');
                             }}
@@ -56,38 +96,77 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
 
                     <div className="space-y-3">
                         {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => {
-                            const key = `schedule_${day.toLowerCase()}`;
-                            const keyStart = `${key}_start`;
-                            const keyEnd = `${key}_end`;
+                            const dayLower = day.toLowerCase();
+                            const key = `schedule_${dayLower}`;
                             const isActive = newCamera[key] !== false;
+                            const windows = getDayWindows(dayLower);
 
                             return (
-                                <div key={day} className={`grid grid-cols-12 gap-2 items-center text-sm ${!isActive ? 'opacity-50' : ''}`}>
-                                    <div className="col-span-4 flex items-center space-x-2">
+                                <div key={day} className={`grid grid-cols-12 gap-2 items-start text-sm ${!isActive ? 'opacity-50' : ''}`}>
+                                    <div className="col-span-4 flex items-center space-x-2 pt-1">
                                         <input
                                             type="checkbox"
                                             className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                                             checked={isActive}
                                             onChange={(e) => setNewCamera({ ...newCamera, [key]: e.target.checked })}
                                         />
-                                        <span className="font-medium w-20">{t(`cameras.day_${day.toLowerCase()}`, day)}</span>
+                                        <span className="font-medium w-20">{t(`cameras.day_${dayLower}`, day)}</span>
                                     </div>
-                                    <div className="col-span-8 flex items-center space-x-2">
-                                        <input
-                                            type="time"
-                                            className="flex-1 rounded-lg border border-input bg-background px-2 py-1 text-xs focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
-                                            value={newCamera[keyStart] || "00:00"}
-                                            onChange={(e) => setNewCamera({ ...newCamera, [keyStart]: e.target.value })}
-                                            disabled={!isActive}
-                                        />
-                                        <span className="text-muted-foreground">-</span>
-                                        <input
-                                            type="time"
-                                            className="flex-1 rounded-lg border border-input bg-background px-2 py-1 text-xs focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
-                                            value={newCamera[keyEnd] || "23:59"}
-                                            onChange={(e) => setNewCamera({ ...newCamera, [keyEnd]: e.target.value })}
-                                            disabled={!isActive}
-                                        />
+                                    <div className="col-span-8 space-y-1.5">
+                                        {windows.map((win, idx) => {
+                                            const isOvernight = win.start && win.end && win.start > win.end;
+                                            return (
+                                                <div key={idx} className="flex items-center space-x-2">
+                                                    <input
+                                                        type="time"
+                                                        className="flex-1 rounded-lg border border-input bg-background px-2 py-1 text-xs focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                                                        value={win.start || "00:00"}
+                                                        onChange={(e) => {
+                                                            const next = windows.map((w, i) => i === idx ? { ...w, start: e.target.value } : w);
+                                                            updateDayWindows(dayLower, next);
+                                                        }}
+                                                        disabled={!isActive}
+                                                    />
+                                                    <span className="text-muted-foreground">-</span>
+                                                    <input
+                                                        type="time"
+                                                        className="flex-1 rounded-lg border border-input bg-background px-2 py-1 text-xs focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                                                        value={win.end || "23:59"}
+                                                        onChange={(e) => {
+                                                            const next = windows.map((w, i) => i === idx ? { ...w, end: e.target.value } : w);
+                                                            updateDayWindows(dayLower, next);
+                                                        }}
+                                                        disabled={!isActive}
+                                                    />
+                                                    {isOvernight && (
+                                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium whitespace-nowrap">
+                                                            {t('cameras.overnight_badge', 'Overnight (+1d)')}
+                                                        </span>
+                                                    )}
+                                                    {idx === 0 ? (
+                                                        <button
+                                                            type="button"
+                                                            disabled={!isActive}
+                                                            onClick={() => updateDayWindows(dayLower, [...windows, { start: '17:00', end: '23:59' }])}
+                                                            title={t('cameras.add_window', 'Add time window')}
+                                                            className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40"
+                                                        >
+                                                            <Plus className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            disabled={!isActive}
+                                                            onClick={() => updateDayWindows(dayLower, windows.filter((_, i) => i !== idx))}
+                                                            title={t('cameras.remove_window', 'Remove time window')}
+                                                            className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive disabled:opacity-40"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             );

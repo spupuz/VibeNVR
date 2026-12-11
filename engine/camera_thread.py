@@ -14,6 +14,7 @@ from recording_manager import RecordingManager
 from mask_handler import parse_polygons, apply_masks
 from overlay_handler import draw_overlay
 from ai_detector import AIDetector
+from schedule_utils import is_schedule_active
 
 logger = logging.getLogger(__name__)
 
@@ -261,8 +262,15 @@ class CameraThread(threading.Thread):
                 ai_results = []
                 external_results = []
                 motion_active = False
-                
-                if detect_engine == 'AI':
+
+                if not is_schedule_active(self.config):
+                    if self.motion_detector.motion_detected:
+                        self.motion_detector.motion_detected = False
+                        self.latest_ai_results = []
+                        logger.info(f"Camera {self.config.get('name')} (ID: {self.camera_id}): Motion END (outside working schedule)")
+                        if self.event_callback:
+                            self.event_callback(self.camera_id, 'motion_end')
+                elif detect_engine == 'AI':
                     ai_throttle = max(1, self.config.get('opt_motion_fps_throttle', 3))
                     
                     if self.live_view_counter % ai_throttle == 0:

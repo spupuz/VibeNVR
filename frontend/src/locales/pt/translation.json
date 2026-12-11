@@ -652,7 +652,10 @@
     "select_all_categories": "Selecionar todas as categorias",
     "clear_categories": "Limpar categorias",
     "select_all_targets": "Selecionar todos os alvos",
-    "clear_targets": "Limpar alvos"
+    "clear_targets": "Limpar alvos",
+    "overnight_badge": "Noturno (+1d)",
+    "add_window": "Adicionar janela de horário",
+    "remove_window": "Remover janela de horário"
   },
   "settings": {
     "general_preferences": "Preferências gerais",

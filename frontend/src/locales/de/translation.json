@@ -652,7 +652,10 @@
     "select_all_categories": "Alle Kategorien auswählen",
     "clear_categories": "Kategorien leeren",
     "select_all_targets": "Alle Ziele auswählen",
-    "clear_targets": "Ziele leeren"
+    "clear_targets": "Ziele leeren",
+    "overnight_badge": "Über Nacht (+1T)",
+    "add_window": "Zeitfenster hinzufügen",
+    "remove_window": "Zeitfenster entfernen"
   },
   "settings": {
     "general_preferences": "Allgemeine Einstellungen",

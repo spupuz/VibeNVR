@@ -717,7 +717,10 @@
     "select_all_categories": "Select all categories",
     "clear_categories": "Clear categories",
     "select_all_targets": "Select all target cameras",
-    "clear_targets": "Clear target cameras"
+    "clear_targets": "Clear target cameras",
+    "overnight_badge": "Overnight (+1d)",
+    "add_window": "Add time window",
+    "remove_window": "Remove time window"
   },
   "settings": {
     "general_preferences": "General Preferences",

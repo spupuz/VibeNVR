@@ -652,7 +652,10 @@
     "select_all_categories": "Выбрать все категории",
     "clear_categories": "Очистить категории",
     "select_all_targets": "Выбрать все цели",
-    "clear_targets": "Очистить цели"
+    "clear_targets": "Очистить цели",
+    "overnight_badge": "Ночь (+1д)",
+    "add_window": "Добавить интервал",
+    "remove_window": "Удалить интервал"
   },
   "settings": {
     "general_preferences": "Общие настройки",

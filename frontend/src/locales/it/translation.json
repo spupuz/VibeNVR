@@ -652,7 +652,10 @@
     "select_all_categories": "Seleziona tutte le categorie",
     "clear_categories": "Pulisci categorie",
     "select_all_targets": "Seleziona tutti i target",
-    "clear_targets": "Pulisci target"
+    "clear_targets": "Pulisci target",
+    "overnight_badge": "Notturno (+1g)",
+    "add_window": "Aggiungi fascia oraria",
+    "remove_window": "Rimuovi fascia oraria"
   },
   "settings": {
     "general_preferences": "Preferenze Generali",

@@ -107,6 +107,21 @@ The backend maintains an in-memory live motion registry (`LIVE_MOTION`). Three s
 
 ---
 
+## Detection Schedule (Working Schedule)
+
+In the **Motion Detection** tab, **Motion Schedule Mode** controls when motion detection is active:
+- **Always**: Motion detection runs 24/7.
+- **Working Schedule**: Motion detection is active only during the configured weekly time windows.
+- **Manual Toggle**: Controlled manually.
+
+### Multiple Windows & Overnight Schedules
+When **Working Schedule** is selected, each day of the week supports:
+- **Multiple Active Windows**: Click the **`+`** button next to a day's time range to add additional active windows (for example, `00:00 – 08:00` and `17:00 – 23:59` on the same day).
+- **Overnight Schedules**: If a window's start time is later than its end time (for example, `17:00 – 08:00`), the editor displays an **`Overnight (+1d)`** badge. Detection remains active from `17:00` until midnight on that day and automatically continues from `00:00` to `08:00` on the following day.
+- **Copy Mon to All**: Copies Monday's active state and all configured time windows to every other day of the week.
+
+---
+
 ## 💡 Pro Tips
 
 ### Scaling Privacy Masks

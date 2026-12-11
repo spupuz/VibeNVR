@@ -257,6 +257,39 @@ class CameraBase(BaseModel):
     schedule_sunday: Optional[bool] = True
     schedule_sunday_start: Optional[str] = "00:00"
     schedule_sunday_end: Optional[str] = "23:59"
+    schedule_windows: Optional[str] = None
+
+    @field_validator('schedule_windows')
+    @classmethod
+    def validate_schedule_windows(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        try:
+            data = json.loads(v)
+        except json.JSONDecodeError:
+            raise ValueError('Invalid JSON format for schedule_windows')
+        if not isinstance(data, dict):
+            raise ValueError('schedule_windows must be a JSON object')
+        valid_days = {'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'}
+        for day, windows in data.items():
+            if day not in valid_days:
+                raise ValueError(f'Invalid day in schedule_windows: {day}')
+            if not isinstance(windows, list):
+                raise ValueError(f'Windows for {day} must be a list')
+            for win in windows:
+                if not isinstance(win, dict) or 'start' not in win or 'end' not in win:
+                    raise ValueError(f'Each window for {day} must have start and end')
+                for field in ('start', 'end'):
+                    val = win[field]
+                    if not isinstance(val, str) or len(val) != 5 or val[2] != ':':
+                        raise ValueError(f'Invalid time format {val} in {day}; expected HH:MM')
+                    hh, mm = val.split(':')
+                    if not (hh.isdigit() and mm.isdigit()):
+                        raise ValueError(f'Invalid time format {val} in {day}')
+                    h, m = int(hh), int(mm)
+                    if not ((0 <= h <= 23 and 0 <= m <= 59) or (h == 24 and m == 0)):
+                        raise ValueError(f'Time out of range {val} in {day}')
+        return v
 
     # AI & Tracking
     ai_enabled: bool = False

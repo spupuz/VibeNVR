@@ -652,7 +652,10 @@
     "select_all_categories": "Вибрати всі категорії",
     "clear_categories": "Очистити категорії",
     "select_all_targets": "Вибрати всі цілі",
-    "clear_targets": "Очистити цілі"
+    "clear_targets": "Очистити цілі",
+    "overnight_badge": "Ніч (+1д)",
+    "add_window": "Додати інтервал",
+    "remove_window": "Видалити інтервал"
   },
   "settings": {
     "general_preferences": "Загальні налаштування",
