@@ -291,6 +291,32 @@ class CameraBase(BaseModel):
                         raise ValueError(f'Time out of range {val} in {day}')
         return v
 
+    @staticmethod
+    def _check_schedule_windows_overlap(v: Optional[str]) -> Optional[str]:
+        if not v:
+            return v
+        data = json.loads(v)
+        day_order = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+        intervals = []
+        for day_idx, day_name in enumerate(day_order):
+            for win in data.get(day_name, []):
+                sh, sm = map(int, win['start'].split(':'))
+                eh, em = map(int, win['end'].split(':'))
+                s_min = sh * 60 + sm
+                e_min = eh * 60 + em
+                base = day_idx * 1440
+                if s_min <= e_min:
+                    intervals.append((base + s_min, base + e_min))
+                else:
+                    intervals.append((base + s_min, base + 1440))
+                    next_base = ((day_idx + 1) % 7) * 1440
+                    intervals.append((next_base, next_base + e_min))
+        intervals.sort()
+        for i in range(1, len(intervals)):
+            if intervals[i][0] < intervals[i - 1][1]:
+                raise ValueError('Schedule windows cannot overlap (including overnight carry-over)')
+        return v
+
     # AI & Tracking
     ai_enabled: bool = False
     ai_object_types: List[str] = ["person", "vehicle"]
@@ -492,6 +518,11 @@ class CameraBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class CameraCreate(CameraBase):
+    @field_validator('schedule_windows')
+    @classmethod
+    def validate_no_schedule_overlap(cls, v: Optional[str]) -> Optional[str]:
+        return CameraBase._check_schedule_windows_overlap(v)
+
     @model_validator(mode='after')
     def validate_ai_passthrough(self) -> 'CameraCreate':
         if self.detect_engine == "AI" and not self.movie_passthrough:
@@ -531,6 +562,13 @@ class CameraReorderRequest(BaseModel):
     camera_ids: List[int]
 
 class CameraUpdate(BaseModel):
+    schedule_windows: Optional[str] = None
+
+    @field_validator('schedule_windows')
+    @classmethod
+    def validate_no_schedule_overlap(cls, v: Optional[str]) -> Optional[str]:
+        return CameraBase._check_schedule_windows_overlap(v)
+
     name: Optional[str] = None
     rtsp_url: Optional[str] = None
     sub_rtsp_url: Optional[str] = None

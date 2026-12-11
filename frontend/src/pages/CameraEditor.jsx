@@ -5,6 +5,7 @@ import {
 import { SelectField } from '../components/ui/FormControls';
 import { Button } from '../components/ui/Button';
 import { CAMERA_SETTINGS_CATEGORIES, CATEGORY_FIELD_MAP, EXCLUDED_FIELDS } from '../utils/cameraSettingsMapping';
+import { hasScheduleOverlap } from '../utils/cameraEditorUtils';
 
 // Import Tabs
 import { GeneralTab } from '../components/Cameras/AddEditModal/Tabs/GeneralTab';
@@ -42,6 +43,7 @@ export const CameraEditor = ({
     isSaving
 }) => {
     const { t } = useTranslation();
+    const scheduleOverlap = hasScheduleOverlap(newCamera);
     const [cloneSourceId, setCloneSourceId] = React.useState('');
     const [selectedCloneCategories, setSelectedCloneCategories] = React.useState(CAMERA_SETTINGS_CATEGORIES.map(c => c.id));
 
@@ -319,11 +321,11 @@ export const CameraEditor = ({
                             </Button>
                         )}
                         {editingId && (
-                            <Button type="button" variant="outline" onClick={(e) => handleCreate(e, false)} disabled={isSaving} className="flex-1 sm:flex-none">
+                            <Button type="button" variant="outline" onClick={(e) => handleCreate(e, false)} disabled={isSaving || scheduleOverlap} className="flex-1 sm:flex-none">
                                 {t('actions.apply', 'Apply')}
                             </Button>
                         )}
-                        <Button type="submit" disabled={isSaving} className="flex-1 sm:flex-none">
+                        <Button type="submit" disabled={isSaving || scheduleOverlap} className="flex-1 sm:flex-none">
                             {editingId ? t('actions.save_changes', 'Save Changes') : t('actions.create_camera', 'Create Camera')}
                         </Button>
                     </div>

@@ -46,6 +46,97 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
         }));
     };
 
+    const toMinutes = (tStr) => {
+        if (!tStr || !tStr.includes(':')) return 0;
+        const [h, m] = tStr.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+    };
+
+    const hasScheduleOverlap = () => {
+        const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+        const intervals = [];
+        dayOrder.forEach((dayLower, dayIdx) => {
+            if (newCamera[`schedule_${dayLower}`] === false) return;
+            const base = dayIdx * 1440;
+            getDayWindows(dayLower).forEach((win) => {
+                const s = toMinutes(win.start || '00:00');
+                const e = toMinutes(win.end || '23:59');
+                if (s <= e) {
+                    intervals.push([base + s, base + e]);
+                } else {
+                    intervals.push([base + s, base + 1440]);
+                    const nextBase = ((dayIdx + 1) % 7) * 1440;
+                    intervals.push([nextBase, nextBase + e]);
+                }
+            });
+        });
+        intervals.sort((a, b) => a[0] - b[0]);
+        for (let i = 1; i < intervals.length; i++) {
+            if (intervals[i][0] < intervals[i - 1][1]) return true;
+        }
+        return false;
+    };
+
+    const scheduleHasOverlap = hasScheduleOverlap();
+
+    const fixScheduleOverlaps = () => {
+        const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+        const fmt = (m) => {
+            const clamped = Math.max(0, Math.min(1439, m));
+            const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+            const mm = String(clamped % 60).padStart(2, '0');
+            return `${hh}:${mm}`;
+        };
+        const parsed = getParsedScheduleWindows();
+        const nextParsed = { ...parsed };
+        const updates = {};
+        const carryOver = {};
+        let prevEndSameDay = 0;
+
+        dayOrder.forEach((dayLower, dayIdx) => {
+            if (newCamera[`schedule_${dayLower}`] === false) return;
+            const fixed = [];
+            prevEndSameDay = 0;
+
+            if (carryOver[dayLower]) {
+                fixed.push(carryOver[dayLower]);
+                prevEndSameDay = toMinutes(carryOver[dayLower].end);
+            }
+
+            getDayWindows(dayLower).forEach((win) => {
+                const s = toMinutes(win.start || '00:00');
+                const e = toMinutes(win.end || '23:59');
+                if (s <= e) {
+                    const adjS = Math.max(s, prevEndSameDay);
+                    if (adjS < e) {
+                        fixed.push({ start: fmt(adjS), end: fmt(e) });
+                        prevEndSameDay = e;
+                    }
+                } else {
+                    // Split overnight window: current day ends at 23:59, next day gets 00:00 -> e
+                    const adjS = Math.max(s, prevEndSameDay);
+                    if (adjS < 1439) {
+                        fixed.push({ start: fmt(adjS), end: '23:59' });
+                        prevEndSameDay = 1439;
+                    }
+                    const nextDayLower = dayOrder[(dayIdx + 1) % 7];
+                    if (newCamera[`schedule_${nextDayLower}`] !== false) {
+                        carryOver[nextDayLower] = { start: '00:00', end: fmt(e) };
+                    }
+                }
+            });
+
+            const finalWins = fixed.length > 0 ? fixed : [{ start: '00:00', end: '00:00' }];
+            nextParsed[dayLower] = finalWins;
+            updates[`schedule_${dayLower}_start`] = finalWins[0].start;
+            updates[`schedule_${dayLower}_end`] = finalWins[0].end;
+        });
+
+        updates.schedule_windows = JSON.stringify(nextParsed);
+        setNewCamera(prev => ({ ...prev, ...updates }));
+        showToast(t('cameras.schedule_overlap_fixed', 'Overlapping windows adjusted'), 'success');
+    };
+
     return (
         <div className="space-y-6">
             <SectionHeader title={t('cameras.detection_schedule', 'Detection Schedule')} description={t('cameras.when_should_motion_dete', 'When should motion detection be active?')} />
@@ -147,7 +238,16 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
                                                         <button
                                                             type="button"
                                                             disabled={!isActive}
-                                                            onClick={() => updateDayWindows(dayLower, [...windows, { start: '17:00', end: '23:59' }])}
+                                                            onClick={() => {
+                                                                if (windows.length === 1 && windows[0].start === '00:00' && windows[0].end === '23:59') {
+                                                                    updateDayWindows(dayLower, [
+                                                                        { start: '00:00', end: '08:00' },
+                                                                        { start: '17:00', end: '23:59' }
+                                                                    ]);
+                                                                } else {
+                                                                    updateDayWindows(dayLower, [...windows, { start: '17:00', end: '23:59' }]);
+                                                                }
+                                                            }}
                                                             title={t('cameras.add_window', 'Add time window')}
                                                             className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40"
                                                         >
@@ -172,6 +272,20 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
                             );
                         })}
                     </div>
+                    {scheduleHasOverlap && (
+                        <div className="mt-3 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-center justify-between gap-3">
+                            <span>{t('cameras.schedule_overlap_warning', 'Overlapping schedule windows detected (including overnight carry-over). Please adjust the times before saving.')}</span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={fixScheduleOverlaps}
+                                className="h-7 px-2.5 text-[11px] border-destructive/40 text-destructive hover:bg-destructive/15 shrink-0"
+                            >
+                                {t('cameras.fix_overlap', 'Fix')}
+                            </Button>
+                        </div>
+                    )}
                 </div>
             )}
 
