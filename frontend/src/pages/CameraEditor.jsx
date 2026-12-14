@@ -172,6 +172,14 @@ export const CameraEditor = ({
                                                 key={cat.id}
                                                 type="button"
                                                 aria-pressed={selectedCloneCategories.includes(cat.id)}
+                                                tabIndex={0}
+                                                aria-label={cat.label}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        toggleCloneCategory(cat.id);
+                                                    }
+                                                }}
                                                 className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors border ${selectedCloneCategories.includes(cat.id) ? 'bg-primary/10 border-primary/20 text-primary font-medium' : 'hover:bg-muted border-transparent text-muted-foreground'}`}
                                                 onClick={() => toggleCloneCategory(cat.id)}
                                             >
