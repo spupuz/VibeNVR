@@ -69,7 +69,7 @@ VibeNVR employs a hierarchical, **reactive** cleanup strategy. The system automa
 1. **Effective Limit Calculation**: The UI and Backend prioritize the most restrictive value between the individual camera setting and the global quota. 
    - *Example*: If a Camera is set to 10GB but the Global Quota is 5GB, the Effective Limit is **5GB**.
 2. **Camera-Level Controls**: Users can define specific `Max Storage (GB)` and `Retention` (Preset intervals like 1 week, or a Custom number of days) per camera.
-3. **Profile/Global Limit**: The system ensures the total disk usage across all cameras remains within the defined profile or global quota, purging the oldest events from any camera as needed.
+3. **Profile/Global Limit**: A profile quota counts recordings by their current storage path, including recordings moved there by archival. The global quota counts all profiles. Cleanup removes the oldest eligible recordings first.
 
 ## Monitoring & Dashboard Analytics
 VibeNVR provides robust telemetry to monitor your storage health across multiple locations directly from the **Dashboard**:
@@ -84,7 +84,7 @@ VibeNVR provides robust telemetry to monitor your storage health across multiple
 
 ## Storage Maintenance & Breakdown
 The **Storage Management** section in Settings provides a deeper breakdown of space usage for maintenance:
-- **Profile Breakdown**: A dedicated table showing the total storage quota, used space, and remaining capacity *per Storage Profile*.
+- **Profile Breakdown**: Sizes and counts come from the event database. Files that have lost their database entries still occupy disk space but are invisible to quota and retention cleanup. **Recover Orphaned Recordings** scans `/data` and SFTP profiles, not separate local mounts such as `/storage/archive`.
 - **Camera Metrics**: See exactly how many GBs of Video and Snapshots each camera is consuming.
 - **Granular Cleanup**: Use the dedicated **Cleanup** buttons (Trash icons) in the breakdown table to manually purge only videos or only snapshots for a specific camera.
 - **Global Reset**: The "Eliminazione di Massa" (Bulk Delete) buttons act at a global level, clearing all videos or all snapshots across *all cameras and all storage profiles* simultaneously.
@@ -104,10 +104,10 @@ VibeNVR supports an automated archival subsystem, allowing you to gracefully mov
 - **Failed-Move Retries & Self-Healing**: If a remote mount or SFTP server becomes temporarily unreachable during an archival sweep, the system flags the batch as incomplete and safely retries the failed file transfers on the next scheduled monitor pass instead of permanently losing them or deleting them prematurely.
 - **Path Traversal Protection**: Every source and destination path (including associated thumbnails) is strictly validated via `is_path_safe` and `translate_path` prior to any transfer or deletion.
 
-If an event reaches its retention limit and archival is enabled, it will be moved to the assigned archival path. If archival is disabled or emergency space limits are reached, the system falls back to standard deletion to preserve primary disk space.
+The camera's **Archive After** setting controls when recordings move. Camera retention and quotas still apply after the move. When cleanup cannot access or delete an archived recording, it keeps the database entry for retry.
 
 ## Disk Safety
-If the total free space on the `/data` volume falls below **5%**, VibeNVR triggers an **Emergency Cleanup**. It will purge the oldest events from the system regardless of quotas or retention settings until at least 10% free space is recovered. This protects the database and OS from filesystem exhaustion.
+When automatic cleanup is enabled and `/data` falls below **5%** free space, VibeNVR tries archival first if enabled, then removes the oldest primary recordings on that filesystem until it reaches **10%** free space or runs out of eligible recordings. This check does not monitor free space on a separate NAS. Set a profile quota below the NAS capacity to leave room for thumbnails, snapshots and writes between checks.
 
 ## Technical Notes
 - **Path Traversal**: For security, media paths are dynamically validated against configured `StorageProfile` directories (`is_path_safe`). Paths cannot contain `..` and must start with `/`. This replaces legacy strict `/data/` checks and allows custom storage profiles (like SSD/NAS) to function securely.

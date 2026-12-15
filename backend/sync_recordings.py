@@ -321,8 +321,8 @@ def _cleanup_corrupted_videos(db, dry_run: bool) -> tuple[int, int]:
         elif file_path.startswith('/var/lib/motion'):
             file_path = file_path.replace('/var/lib/motion', '/data', 1)
             
-        if file_path.startswith('sftp:/'):
-            # Do not attempt to sync or clean up remote SFTP files locally
+        # This scan only owns primary recordings. A missing archive may be an offline mount.
+        if not is_safe_path(file_path):
             continue
 
         if not os.path.exists(file_path):
@@ -349,11 +349,6 @@ def _cleanup_corrupted_videos(db, dry_run: bool) -> tuple[int, int]:
             if dry_run:
                 logger.info(f"  [Would delete] corrupted: {os.path.basename(file_path)}")
             else:
-                # Validate path safety before deletion
-                if not is_safe_path(file_path):
-                    logger.warning(f"  ⚠️  Skipping unsafe path deletion: {file_path}")
-                    continue
-
                 # Delete file
                 try:
                     os.remove(file_path)

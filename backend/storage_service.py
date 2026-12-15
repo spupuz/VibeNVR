@@ -5,12 +5,14 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 import models
 import database
 from routers.settings import get_setting
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_RECORDINGS_PATH = "/var/lib/vibe/recordings"
 
 PRESERVE_MAP = {
     "For One Day": timedelta(days=1),
@@ -30,17 +32,10 @@ def translate_path(p):
     if os.path.exists(p):
         return p
 
-    # Standard VibeEngine -> Backend translation
-    if p.startswith("/var/lib/vibe/recordings"):
-        mapped = p.replace("/var/lib/vibe/recordings", "/data", 1)
-        if os.path.exists(mapped):
-            return mapped
-
-    # Legacy Motion -> Backend translation
-    if p.startswith("/var/lib/motion"):
-        mapped = p.replace("/var/lib/motion", "/data", 1)
-        if os.path.exists(mapped):
-            return mapped
+    # Also translate missing thumbnails when retrying a partially completed deletion.
+    for root in (DEFAULT_RECORDINGS_PATH, "/var/lib/motion"):
+        if p == root or p.startswith(root + "/"):
+            return p.replace(root, "/data", 1)
 
     return p
 
@@ -63,60 +58,63 @@ def get_dir_size(path):
 
 def delete_event_media(event, db: Session, reason="Unknown"):
     """Delete media files associated with an event and the event itself from DB"""
+    import event_file_service
+
     try:
-        if event.file_path and event.file_path.startswith("sftp://"):
-            try:
-                profile_id = int(event.file_path.split("sftp://")[1].split("/")[0])
-                remote_path = event.file_path.split(f"sftp://{profile_id}")[1]
-                import crud
-                profile = crud.get_storage_profile(db, profile_id)
-                if profile:
-                    import sftp_client
-                    sftp_client.delete_file(profile, remote_path)
-                    
-                    if event.thumbnail_path and event.thumbnail_path.startswith("sftp://"):
-                        thumb_remote = event.thumbnail_path.split(f"sftp://{profile_id}")[1]
-                        sftp_client.delete_file(profile, thumb_remote)
-            except Exception as e:
-                logger.error(f"Error deleting SFTP event media for event {event.id}: {e}")
-        else:
-            # Translate paths from /var/lib/motion (DB) to /data (Backend container)
-            def translate_path(p):
-                if not p:
-                    return p
-                # Support new Engine path
-                if p.startswith("/var/lib/vibe/recordings"):
-                    return p.replace("/var/lib/vibe/recordings", "/data", 1)
-                # Support legacy Motion path
-                if p.startswith("/var/lib/motion"):
-                    return p.replace("/var/lib/motion", "/data", 1)
-                return p
-
-            file_path = translate_path(event.file_path)
-            thumb_path = translate_path(event.thumbnail_path)
-
-            # Security Check: Ensure we only delete files inside /data
-            data_dir = os.path.abspath("/data")
-            if file_path and os.path.commonpath([os.path.abspath(file_path), data_dir]) != data_dir:
-                logger.warning(f"Security blocked deletion of unsafe path: {file_path}")
-                file_path = None
-
-            if thumb_path and os.path.commonpath([os.path.abspath(thumb_path), data_dir]) != data_dir:
-                logger.warning(f"Security blocked deletion of unsafe path: {thumb_path}")
-                thumb_path = None
-
-            if file_path and os.path.exists(file_path):
-                os.remove(file_path)
-                logger.info(f"[{reason}] Deleted files for event {event.id}: {file_path}")
-
-            if thumb_path and os.path.exists(thumb_path):
-                os.remove(thumb_path)
-
+        event_file_service.delete_event_files(event, db, strict=True)
         db.delete(event)
-        return True
     except Exception as e:
-        logger.error(f"Error deleting event {event.id}: {e}")
+        logger.error(f"[{reason}] Could not delete event {event.id}; keeping it for retry: {e}")
         return False
+
+    logger.info(f"[{reason}] Deleted media for event {event.id}")
+    return True
+
+
+def _oldest_event_batches(events):
+    """Advance past failed deletions as well as deleted rows, even for equal timestamps."""
+    query = events
+    while True:
+        batch = query.order_by(models.Event.timestamp_start, models.Event.id).limit(100).all()
+        if not batch:
+            return
+
+        last_time = batch[-1].timestamp_start
+        last_id = batch[-1].id
+        yield batch
+
+        if len(batch) < 100:
+            return
+
+        query = events.filter(
+            or_(
+                models.Event.timestamp_start > last_time,
+                (models.Event.timestamp_start == last_time) & (models.Event.id > last_id),
+            )
+        )
+
+
+def _delete_events(db, events, reason, *, bytes_to_free=None, max_batches=None):
+    """Process eligible events once per pass. Only successful deletions reduce quota usage."""
+    deleted_count = 0
+    freed_bytes = 0
+    for number, batch in enumerate(_oldest_event_batches(events), start=1):
+        for event in batch:
+            if not delete_event_media(event, db, reason=reason):
+                continue
+
+            deleted_count += 1
+            freed_bytes += event.file_size or 0
+            if bytes_to_free is not None and freed_bytes >= bytes_to_free:
+                break
+
+        db.commit()
+        if bytes_to_free is not None and freed_bytes >= bytes_to_free:
+            break
+        if max_batches is not None and number >= max_batches:
+            break
+
+    return deleted_count, freed_bytes
 
 
 def cleanup_camera(
@@ -155,32 +153,18 @@ def cleanup_camera(
             logger.info(
                 f"Camera {camera.name} MOVIE limit exceeded: {movies_used_gb:.2f}GB > {camera.max_storage_gb:.2f}GB"
             )
-            target_gb = camera.max_storage_gb * 0.95
-            while movies_used_gb > target_gb:
-                batch = (
-                    db.query(models.Event)
-                    .filter(
-                        models.Event.camera_id == camera.id,
-                        models.Event.type == "video",
-                    )
-                    .order_by(models.Event.timestamp_start.asc())
-                    .limit(100)
-                    .all()
-                )
-                if not batch:
-                    break
-
-                for oldest in batch:
-                    if movies_used_gb <= target_gb:
-                        break
-                    size_gb = (
-                        (oldest.file_size / (1024**3)) if oldest.file_size else 0.05
-                    )
-                    if delete_event_media(oldest, db, reason="Camera Quota (Video)"):
-                        deleted_count += 1
-                        freed_bytes += oldest.file_size or 0
-                    movies_used_gb -= size_gb
-                db.commit()
+            movies = db.query(models.Event).filter(
+                models.Event.camera_id == camera.id,
+                models.Event.type == "video",
+            )
+            count, size = _delete_events(
+                db,
+                movies,
+                "Camera Quota (Video)",
+                bytes_to_free=total_movies_size - camera.max_storage_gb * 0.95 * (1024**3),
+            )
+            deleted_count += count
+            freed_bytes += size
 
     # 2. Cleanup Pictures (max_pictures_storage_gb)
     if (
@@ -205,37 +189,22 @@ def cleanup_camera(
             logger.info(
                 f"Camera {camera.name} PICTURE limit exceeded: {pics_used_gb:.2f}GB > {camera.max_pictures_storage_gb:.2f}GB"
             )
-            target_gb = camera.max_pictures_storage_gb * 0.95
-            while pics_used_gb > target_gb:
-                batch = (
-                    db.query(models.Event)
-                    .filter(
-                        models.Event.camera_id == camera.id,
-                        models.Event.type == "snapshot",
-                    )
-                    .order_by(models.Event.timestamp_start.asc())
-                    .limit(100)
-                    .all()
-                )
-                if not batch:
-                    break
-
-                for oldest in batch:
-                    if pics_used_gb <= target_gb:
-                        break
-                    size_gb = (
-                        (oldest.file_size / (1024**3)) if oldest.file_size else 0.001
-                    )
-                    if delete_event_media(oldest, db, reason="Camera Quota (Snapshot)"):
-                        deleted_count += 1
-                        freed_bytes += oldest.file_size or 0
-                    pics_used_gb -= size_gb
-                db.commit()
+            pictures = db.query(models.Event).filter(
+                models.Event.camera_id == camera.id,
+                models.Event.type == "snapshot",
+            )
+            count, size = _delete_events(
+                db,
+                pictures,
+                "Camera Quota (Snapshot)",
+                bytes_to_free=total_pics_size - camera.max_pictures_storage_gb * 0.95 * (1024**3),
+            )
+            deleted_count += count
+            freed_bytes += size
 
     # 3. Time-based cleanup
     if skip_time_retention:
         return {'deleted_count': deleted_count, 'freed_bytes': freed_bytes}
-        return
 
     # Use timezone-aware cutoff to match DB timestamps
     now_aware = datetime.now().astimezone()
@@ -256,24 +225,14 @@ def cleanup_camera(
 
         if movie_delta:
             cutoff = now_aware - movie_delta
-            expired = (
-                db.query(models.Event)
-                .filter(
-                    models.Event.camera_id == camera.id,
-                    models.Event.type == "video",
-                    models.Event.timestamp_start < cutoff,
-                )
-                .all()
+            expired = db.query(models.Event).filter(
+                models.Event.camera_id == camera.id,
+                models.Event.type == "video",
+                models.Event.timestamp_start < cutoff,
             )
-            if expired:
-                logger.info(
-                    f"Deleting {len(expired)} expired movies for camera {camera.name} (Cutoff: {cutoff})"
-                )
-                for e in expired:
-                    if delete_event_media(e, db, reason="Retention Time (Video)"):
-                        deleted_count += 1
-                        freed_bytes += e.file_size or 0
-                db.commit()
+            count, size = _delete_events(db, expired, "Retention Time (Video)")
+            deleted_count += count
+            freed_bytes += size
 
     if not media_type or media_type == "snapshot":
         pic_delta = PRESERVE_MAP.get(camera.preserve_pictures)
@@ -291,27 +250,57 @@ def cleanup_camera(
 
         if pic_delta:
             cutoff = now_aware - pic_delta
-            expired = (
-                db.query(models.Event)
-                .filter(
-                    models.Event.camera_id == camera.id,
-                    models.Event.type == "snapshot",
-                    models.Event.timestamp_start < cutoff,
-                )
-                .all()
+            expired = db.query(models.Event).filter(
+                models.Event.camera_id == camera.id,
+                models.Event.type == "snapshot",
+                models.Event.timestamp_start < cutoff,
             )
-            if expired:
-                logger.info(
-                    f"Deleting {len(expired)} expired pictures for camera {camera.name} (Cutoff: {cutoff})"
-                )
-                for e in expired:
-                    if delete_event_media(e, db, reason="Retention Time (Snapshot)"):
-                        deleted_count += 1
-                        freed_bytes += e.file_size or 0
-                db.commit()
-
+            count, size = _delete_events(db, expired, "Retention Time (Snapshot)")
+            deleted_count += count
+            freed_bytes += size
 
     return {'deleted_count': deleted_count, 'freed_bytes': freed_bytes}
+
+
+def event_path_filter(root):
+    """Match a literal directory boundary, including paths containing SQL wildcard characters."""
+    prefix = root.rstrip("/") + "/"
+    return func.substr(models.Event.file_path, 1, len(prefix)) == prefix
+
+
+def profile_event_filter(profile):
+    """An event's current path determines its profile, including after archival or rerouting."""
+    if profile.storage_type == "sftp":
+        return event_path_filter(f"sftp://{profile.id}")
+
+    root = os.path.normpath(profile.path or "")
+    if not os.path.isabs(root) or not root.strip("/"):
+        return False
+
+    return event_path_filter(root)
+
+
+def get_profile_usage(db: Session, profiles, allowed_ids=None):
+    """Count all matching files and bytes per profile without loading individual file paths."""
+    filters = {"default": event_path_filter(DEFAULT_RECORDINGS_PATH)}
+    for profile in profiles:
+        filters[str(profile.id)] = profile_event_filter(profile)
+
+    columns = []
+    for condition in filters.values():
+        columns.append(func.count(models.Event.id).filter(condition))
+        columns.append(func.sum(models.Event.file_size).filter(condition))
+
+    query = db.query(*columns)
+    if allowed_ids is not None:
+        query = query.filter(models.Event.camera_id.in_(allowed_ids))
+
+    totals = query.one()
+    return {
+        key: (totals[2 * index], totals[2 * index + 1] or 0)
+        for index, key in enumerate(filters)
+    }
+
 
 def cleanup_profile(db: Session, profile: models.StorageProfile):
     """
@@ -320,50 +309,20 @@ def cleanup_profile(db: Session, profile: models.StorageProfile):
     if not profile.max_size_gb or profile.max_size_gb <= 0:
         return
 
-    # Calculate total size of all events using this profile
-    events_query = (
-        db.query(models.Event)
-        .join(models.Camera)
-        .filter(models.Camera.storage_profile_id == profile.id)
-    )
-
-    total_size_bytes = (
-        db.query(func.sum(models.Event.file_size))
-        .join(models.Camera)
-        .filter(models.Camera.storage_profile_id == profile.id)
-        .scalar()
-        or 0
-    )
-
+    events_query = db.query(models.Event).filter(profile_event_filter(profile))
+    total_size_bytes = events_query.with_entities(func.sum(models.Event.file_size)).scalar() or 0
     current_used_gb = total_size_bytes / (1024**3)
 
     if current_used_gb > profile.max_size_gb:
         logger.info(
             f"Storage Profile '{profile.name}' limit exceeded: {current_used_gb:.2f}GB > {profile.max_size_gb:.2f}GB"
         )
-        target_gb = profile.max_size_gb * 0.95
-
-        while current_used_gb > target_gb:
-            # Delete oldest events across all cameras in this profile in batches
-            batch = (
-                events_query.order_by(models.Event.timestamp_start.asc())
-                .limit(100)
-                .all()
-            )
-            if not batch:
-                break
-
-            for oldest in batch:
-                if current_used_gb <= target_gb:
-                    break
-                size_gb = (oldest.file_size / (1024**3)) if oldest.file_size else 0
-                if size_gb == 0:
-                    size_gb = 0.05  # Conservative estimate (50MB) for untracked videos
-
-                delete_event_media(oldest, db, reason=f"Profile Quota ({profile.name})")
-                current_used_gb -= size_gb
-
-            db.commit()
+        _delete_events(
+            db,
+            events_query,
+            f"Profile Quota ({profile.name})",
+            bytes_to_free=total_size_bytes - profile.max_size_gb * 0.95 * (1024**3),
+        )
 
 
 def cleanup_temp_files():
@@ -563,27 +522,34 @@ def run_cleanup(quota_only=False):
                     
                     # Refresh usage after archival
                     usage = shutil.disk_usage("/data")
-                    percent_free = (usage.free / usage.total) * 100
-                    
-                    # In emergency, we reduce EVERYTHING until we have 10% free
+
+                    # Deleting an archive on another filesystem cannot free space on /data.
                     target_free_bytes = usage.total * 0.10
-                    while usage.free < target_free_bytes:
-                        batch = (
-                            db.query(models.Event)
-                            .order_by(models.Event.timestamp_start.asc())
-                            .limit(100)
-                            .all()
+                    primary_events = db.query(models.Event).filter(
+                        or_(
+                            event_path_filter("/data"),
+                            event_path_filter(DEFAULT_RECORDINGS_PATH),
+                            event_path_filter("/var/lib/motion"),
                         )
-                        if not batch:
-                            break
+                    )
+                    for batch in _oldest_event_batches(primary_events):
                         for oldest in batch:
                             if usage.free >= target_free_bytes:
                                 break
-                            delete_event_media(
-                                oldest, db, reason="Emergency Disk Space"
-                            )
-                            usage = shutil.disk_usage("/data")
+
+                            path = translate_path(oldest.file_path)
+                            try:
+                                if os.stat(path).st_dev != os.stat("/data").st_dev:
+                                    continue
+                            except OSError:
+                                continue
+
+                            if delete_event_media(oldest, db, reason="Emergency Disk Space"):
+                                usage = shutil.disk_usage("/data")
+
                         db.commit()
+                        if usage.free >= target_free_bytes:
+                            break
             except Exception as disk_e:
                 logger.error(f"Error checking disk usage: {disk_e}")
 
@@ -636,39 +602,13 @@ def run_cleanup(quota_only=False):
                     logger.info(
                         f"Global storage limit exceeded (App Quota): {current_used_gb:.2f}GB > {max_global_gb:.2f}GB. Cleaning up..."
                     )
-                    target_gb = max_global_gb * 0.95
-
-                    max_iterations = 500  # Safety break
-                    iterations = 0
-                    while current_used_gb > target_gb and iterations < max_iterations:
-                        iterations += 1
-                        batch = (
-                            db.query(models.Event)
-                            .order_by(models.Event.timestamp_start.asc())
-                            .limit(100)
-                            .all()
-                        )
-                        if not batch:
-                            break
-
-                        for oldest_event in batch:
-                            if current_used_gb <= target_gb:
-                                break
-                            size_gb = (
-                                (oldest_event.file_size / (1024**3))
-                                if oldest_event.file_size
-                                else 0.05
-                            )
-                            success = delete_event_media(
-                                oldest_event, db, reason="Global Quota"
-                            )
-                            if success:
-                                current_used_gb -= size_gb
-                            else:
-                                logger.error(
-                                    f"Failed to delete event {oldest_event.id} during global cleanup. Skipping."
-                                )
-                        db.commit()
+                    _delete_events(
+                        db,
+                        db.query(models.Event),
+                        "Global Quota",
+                        bytes_to_free=vibe_used_bytes - max_global_gb * 0.95 * (1024**3),
+                        max_batches=500,
+                    )
             # Priority 4: Cleanup Temp Files (Only on full run)
             if not quota_only:
                 cleanup_temp_files()
