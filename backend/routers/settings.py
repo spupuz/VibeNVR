@@ -116,7 +116,7 @@ def update_bulk_settings(settings: dict, db: Session = Depends(database.get_db),
                 raise HTTPException(status_code=400, detail=f"Value for {key} must be a number")
 
         # Force lowercase for boolean fields
-        boolean_keys = ["opt_verbose_engine_logs", "telemetry_enabled", "mqtt_enabled", "cleanup_enabled", "archival_enabled", "ai_enabled", "go2rtc_enabled", "backup_auto_enabled", "oauth_global_enabled", "oauth_auto_redirect"]
+        boolean_keys = ["opt_verbose_engine_logs", "telemetry_enabled", "mqtt_enabled", "cleanup_enabled", "archival_enabled", "orphan_sync_enabled", "ai_enabled", "go2rtc_enabled", "backup_auto_enabled", "oauth_global_enabled", "oauth_auto_redirect"]
         if key in boolean_keys:
             value = str(value).lower()
         
@@ -166,6 +166,7 @@ DEFAULT_SETTINGS = {
     "max_global_storage_gb": {"value": "0", "description": "Maximum total storage for all cameras (0 = unlimited)"},
     "cleanup_enabled": {"value": "true", "description": "Enable automatic cleanup of old recordings"},
     "archival_enabled": {"value": "true", "description": "Enable automatic archival of recordings to secondary storage"},
+    "orphan_sync_enabled": {"value": "true", "description": "Enable automatic periodic orphan recording recovery"},
     "archival_interval_hours": {"value": "24", "description": "How often to run archival (in hours)"},
     "cleanup_interval_hours": {"value": "24", "description": "How often to run cleanup (in hours)"},
     

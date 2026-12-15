@@ -115,6 +115,20 @@ export const StorageManager = ({
                                 {t('settings_forms.archival_enable_desc', 'When enabled, the system will automatically move old recordings to their assigned Storage Profiles (Tier 2).')}
                             </p>
                         </div>
+
+                        <div className="space-y-1.5">
+                            <Toggle
+                                label={t('settings_forms.storage_enable_orphan_sync', 'Enable Scheduled Orphan Recovery')}
+                                checked={globalSettings.orphan_sync_enabled !== false}
+                                onChange={(val) => setGlobalSettings({ ...globalSettings, orphan_sync_enabled: val })}
+                            />
+                            <span className={`text-xs font-medium ${globalSettings.orphan_sync_enabled !== false ? 'text-green-500' : 'text-amber-500'}`}>
+                                {globalSettings.orphan_sync_enabled !== false ? t('settings_forms.enabled', 'ENABLED') : t('settings_forms.disabled', 'DISABLED')}
+                            </span>
+                            <p className="text-xs text-muted-foreground">
+                                {t('settings_forms.orphan_sync_enable_desc', 'When enabled, the system automatically scans storage profiles at startup and every 24 hours to re-import orphaned recordings.')}
+                            </p>
+                        </div>
                     </div>
                 </div>
 

@@ -296,16 +296,26 @@ async def lifespan(app: FastAPI):
     event_coordinator.bootstrap()
 
 
-    # Background orphan recovery (delayed to not overload startup)
+    # Background orphan recovery (delayed at startup, then scheduled every 24h)
     def run_orphan_recovery():
         import time
+        import database
+        import settings_service
         time.sleep(60)  # Wait 60 seconds after startup to ensure system stability
-        logger.info("[Startup] Running automatic orphan recording recovery...")
-        try:
-            import sync_recordings
-            sync_recordings.sync_recordings(dry_run=False)
-        except Exception as e:
-            logger.warning(f"[Startup] Orphan recovery warning: {e}")
+        while True:
+            try:
+                with database.SessionLocal() as db:
+                    enabled_val = settings_service.get_setting(db, "orphan_sync_enabled")
+                    is_enabled = enabled_val is None or str(enabled_val).lower() == "true"
+                if is_enabled:
+                    logger.info("[OrphanRecovery] Running scheduled orphan recording recovery...")
+                    import sync_recordings
+                    sync_recordings.sync_recordings(dry_run=False)
+                else:
+                    logger.debug("[OrphanRecovery] Scheduled orphan recovery is disabled.")
+            except Exception as e:
+                logger.warning(f"[OrphanRecovery] Orphan recovery warning: {e}")
+            time.sleep(86400)  # Run every 24 hours
 
     orphan_thread = threading.Thread(target=run_orphan_recovery, daemon=True, name="OrphanRecovery")
     orphan_thread.start()
