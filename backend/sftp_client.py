@@ -152,14 +152,14 @@ def test_connection(host, port, username, password, remote_path):
         return {"success": False, "message": f"Connection failed: {e}"}
 
 def delete_file(profile, remote_path):
-    """Deletes a file from SFTP."""
+    """Return bytes removed, zero for an absent file, or None on a failed deletion."""
     if not utils.is_safe_host(profile.sftp_host):
         logger.error(f"SFTP Delete aborted: Unsafe host {profile.sftp_host}")
-        return 0
+        return None
 
     if _check_circuit_breaker(profile.sftp_host, profile.sftp_port):
         logger.warning(f"SFTP Delete aborted: {profile.sftp_host} is offline (Circuit Breaker)")
-        return 0
+        return None
         
     try:
         sock = socket.create_connection((profile.sftp_host, profile.sftp_port), timeout=5)
@@ -182,8 +182,10 @@ def delete_file(profile, remote_path):
             except Exception:
                 pass
                 
-        except IOError:
+        except FileNotFoundError:
             size = 0
+        except IOError:
+            size = None
             
         sftp.close()
         transport.close()
@@ -191,4 +193,4 @@ def delete_file(profile, remote_path):
     except Exception as e:
         _trip_circuit_breaker(profile.sftp_host, profile.sftp_port)
         logger.error(f"SFTP Delete failed: {e}")
-        return 0
+        return None

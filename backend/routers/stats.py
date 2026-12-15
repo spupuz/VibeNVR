@@ -284,62 +284,41 @@ def _get_detailed_storage_stats(db: Session, cameras: list, allowed_ids: list | 
     global_movies = (global_movies_count, global_movies_size)
     global_pics = (global_pics_count, global_pics_size)
 
-    # ⚡ Bolt: Single GROUP BY query replaces N per-profile LIKE queries.
-    # Previously: one db.query(StorageProfile).all() + N queries of
-    #   func.count/sum(Like(file_path)) per profile.
-    # Now: 1 single GROUP BY on file_path returns all counts/sizes at once.
-    profile_path_query = db.query(
-        models.Event.file_path,
-        func.count(models.Event.id),
-        func.sum(models.Event.file_size)
-    ).group_by(models.Event.file_path).all()
-
-    profile_stats = {}
     profiles = db.query(models.StorageProfile).all()
+    usage = storage_service.get_profile_usage(db, profiles, allowed_ids)
 
     # Calculate Default Profile
     profile_stats = {}
-    default_path = "/var/lib/vibe/recordings"
+    default_path = storage_service.DEFAULT_RECORDINGS_PATH
+    default_count, default_size = usage["default"]
     profile_stats["default"] = {
         "name": "Default Profile",
         "path": default_path,
-        "size_gb": 0,
-        "count": 0,
+        "size_gb": round(default_size / (1024**3), 2),
+        "count": default_count,
         "storage_type": "local",
         "host": "Local",
         "max_size_gb": 0,
         "status": "OK" if os.path.exists(storage_service.translate_path(default_path) or "") else "Path Not Found"
     }
-    # Fill in default profile stats from the single query results
-    for path, count, size in profile_path_query:
-        if path.startswith(default_path + "/") or path == default_path:
-            size_gb = round((size or 0) / (1024**3), 2)
-            profile_stats["default"]["size_gb"] = size_gb
-            profile_stats["default"]["count"] = count
-            break
 
     # Calculate Custom Profiles
-    profiles = db.query(models.StorageProfile).all()
     for p in profiles:
         if p.path == default_path:
             continue  # already handled above
+
+        count, size = usage[str(p.id)]
         profile_stats[str(p.id)] = {
             "name": p.name,
             "path": p.path,
-            "size_gb": 0,
-            "count": 0,
+            "size_gb": round(size / (1024**3), 2),
+            "count": count,
             "storage_type": p.storage_type or "local",
             "host": p.sftp_host if p.storage_type == "sftp" else "Local",
             "max_size_gb": p.max_size_gb,
             "status": check_profile_health(p)
         }
-        # Fill in stats from the single query results
-        for path, count, size in profile_path_query:
-            if path.startswith(p.path + "/") or path == p.path:
-                size_gb = round((size or 0) / (1024**3), 2)
-                profile_stats[str(p.id)]["size_gb"] = size_gb
-                profile_stats[str(p.id)]["count"] = count
-                break
+
     return global_movies, global_pics, global_stats, camera_stats, profile_stats
 
 def _get_disk_usage_stats(global_movies: tuple, global_pics: tuple) -> tuple:

@@ -65,94 +65,107 @@ def _verify_event_access_sync(token: str, event_id: int) -> dict:
 
 def is_path_safe(path: str, db: Session = None) -> bool:
     """Check if a path is safe to access (inside /data/ or a valid storage profile)."""
-    if not path:
+    if not path or not os.path.isabs(path) or ".." in path.split(os.sep):
         return False
-    # Resolve symlinks to prevent traversal via symlinked paths
-    abs_path = os.path.realpath(path)
-    data_dir = os.path.realpath("/data")
-    try:
-        if os.path.commonpath([abs_path, data_dir]) == data_dir:
-            return True
-    except ValueError:
-        pass
+
+    abs_path = os.path.abspath(path)
+    real_path = os.path.realpath(path)
+
+    def inside(root):
+        root = os.path.abspath(root)
+        try:
+            if os.path.commonpath([abs_path, root]) != root:
+                return False
+
+            # A symlink must not take the operation outside the original storage root.
+            real_root = os.path.realpath(root)
+            return real_root != os.sep and os.path.commonpath([real_path, real_root]) == real_root
+        except ValueError:
+            return False
+
+    if inside("/data"):
+        return True
 
     session = db or database.SessionLocal()
     try:
-        # ⚡ Bolt: fetch profiles once; avoid repeated query cost in hot paths
         profiles = session.query(models.StorageProfile).all()
         for prof in profiles:
-            if prof.path:
-                p_abs = os.path.realpath(prof.path)
-                try:
-                    if os.path.commonpath([abs_path, p_abs]) == p_abs:
-                        return True
-                except ValueError:
-                    continue
+            if prof.storage_type != "sftp" and prof.path and inside(prof.path):
+                return True
+
         return False
     finally:
         if db is None:
             session.close()
 
 
-def delete_event_files(event: models.Event, db: Session = None) -> int:
-    """Helper to safely delete event files from disk with path traversal protection. Returns bytes deleted."""
+def delete_event_files(event: models.Event, db: Session = None, *, strict: bool = False) -> int:
+    """Return media bytes deleted. Strict cleanup propagates failures so the event can be retried."""
     deleted_bytes = 0
-    # Map internal container paths to /data volume
     paths = []
     if event.file_path:
         paths.append(("file", event.file_path))
-    if event.thumbnail_path:
+    if event.thumbnail_path and event.thumbnail_path != event.file_path:
         paths.append(("thumb", event.thumbnail_path))
 
     from storage_service import translate_path
-    
-    # We might not have a session passed in, so we get one if needed for sftp
-    import database
-    import crud
+
     db_local = db or database.SessionLocal()
-    
     try:
+        # Check both paths before removing either. A missing recording may be an offline mount.
+        checked_paths = []
         for ptype, raw_path in paths:
             if raw_path.startswith("sftp://"):
-                try:
-                    profile_id = int(raw_path.split("sftp://")[1].split("/")[0])
-                    remote_path = raw_path.split(f"sftp://{profile_id}")[1]
-                    profile = crud.get_storage_profile(db_local, profile_id)
-                    if profile:
-                        import sftp_client
-                        size = sftp_client.delete_file(profile, remote_path)
-                        if ptype == "file":
-                            deleted_bytes += size
-                except Exception as e:
-                    logger.error(f"Error deleting remote SFTP file {raw_path}: {e}")
+                checked_paths.append((ptype, raw_path))
                 continue
 
             path = translate_path(raw_path)
+            if not is_path_safe(path, db_local):
+                if strict:
+                    raise ValueError("Event path is outside allowed storage directories")
+                logger.warning(f"Security Alert: Blocked unsafe {ptype} deletion for event {event.id}")
+                continue
 
+            if strict and ptype == "file" and not os.path.isfile(path):
+                raise OSError("Recording is not accessible; check its storage mount")
+            checked_paths.append((ptype, path))
+
+        # Remove the thumbnail first so a failure leaves the recording playable.
+        for ptype, path in reversed(checked_paths):
             try:
-                # Security Validation: Final path must be safe
-                if not is_path_safe(path, db_local):
-                    logger.warning(
-                        f"Security Alert: Blocked attempted deletion of file outside allowed storage directories: {path}"
-                    )
-                    continue
+                if path.startswith("sftp://"):
+                    import sftp_client
 
-                if os.path.exists(path):
-                    if ptype == "file":  # Only count main file size for reporting
-                        try:
-                            deleted_bytes += os.path.getsize(path)
-                        except:
-                            pass
+                    profile_id, remote_path = path[7:].split("/", 1)
+                    profile = crud.get_storage_profile(db_local, int(profile_id))
+                    if not profile or profile.storage_type != "sftp":
+                        raise ValueError("SFTP storage profile is unavailable")
+
+                    size = sftp_client.delete_file(profile, "/" + remote_path)
+                    if size is None:
+                        raise OSError("SFTP deletion failed")
+                else:
+                    size = os.path.getsize(path) if ptype == "file" else 0
                     os.remove(path)
+
+                if ptype == "file":
+                    deleted_bytes += size
+            except FileNotFoundError:
+                # The thumbnail may already have been deleted on a previous attempt.
+                if strict and ptype == "file":
+                    raise
             except Exception as e:
-                logger.error(f"Error deleting event file {path}: {e}")
-    finally:
+                if strict:
+                    raise
+                logger.error(f"Error deleting {ptype} for event {event.id}: {e}")
+
         try:
             import playback_service
             playback_service.cleanup_event_cache(event.id)
         except Exception:
             pass
-        if not db:
+    finally:
+        if db is None:
             db_local.close()
 
     return deleted_bytes
