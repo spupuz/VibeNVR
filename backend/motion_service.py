@@ -3,7 +3,7 @@ import threading
 import time
 import json
 from typing import Any
-from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm import Session, object_session, selectinload
 from models import Camera, SystemSettings
 
 import logging
@@ -235,7 +235,17 @@ def generate_motion_config(db: Session):
     Should be called on startup or global changes.
     """
     logger.info("Syncing cameras to VibeEngine...")
-    cameras = db.query(Camera).filter(Camera.is_active == True).all()
+    cameras = (
+        db.query(Camera)
+        .options(
+            selectinload(Camera.storage_profile),
+            selectinload(Camera.motion_storage_profile),
+            selectinload(Camera.continuous_storage_profile),
+            selectinload(Camera.snapshot_storage_profile),
+        )
+        .filter(Camera.is_active == True)
+        .all()
+    )
     
     # Check for engine availability
     import time
@@ -393,7 +403,17 @@ def generate_go2rtc_config(db: Session):
             logger.info(f"Waiting for go2rtc gateway... (attempt {attempt})")
             time.sleep(5)
 
-    cameras = db.query(Camera).filter(Camera.is_active == True).all()
+    cameras = (
+        db.query(Camera)
+        .options(
+            selectinload(Camera.storage_profile),
+            selectinload(Camera.motion_storage_profile),
+            selectinload(Camera.continuous_storage_profile),
+            selectinload(Camera.snapshot_storage_profile),
+        )
+        .filter(Camera.is_active == True)
+        .all()
+    )
     ok = 0
     for cam in cameras:
         if _go2rtc_put_stream(cam):
