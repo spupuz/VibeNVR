@@ -18,9 +18,10 @@ def get_system_info():
     cpu_count = psutil.cpu_count(logical=True)
     ram_gb = round(psutil.virtual_memory().total / (1024**3))
     
-    # Extract precise processor model (platform.processor() can be empty on Linux)
+    # Extract precise processor model (platform.processor() can be empty or return arch on Linux)
+    arch_values = {"", "unknown", "x86_64", "aarch64", "arm64", "amd64", "i386", "i686", "armv7l", "armv8l", "riscv64", "ppc64le", "s390x"}
     processor = platform.processor()
-    if not processor and platform.system() == "Linux":
+    if (not processor or processor.lower() in arch_values) and platform.system() == "Linux":
         try:
             with open("/proc/cpuinfo", "r") as f:
                 for line in f:
@@ -30,7 +31,7 @@ def get_system_info():
         except Exception:
             pass
     
-    if not processor:
+    if not processor or processor.lower() in arch_values:
         processor = "unknown"
         
     # Check for Hardware Acceleration settings
