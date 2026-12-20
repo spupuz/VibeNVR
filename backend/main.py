@@ -597,3 +597,14 @@ async def health_check(background_tasks: BackgroundTasks):
         return JSONResponse(status_code=503, content=health_status)
 
     return health_status
+
+
+@app.get("/version")
+def get_version():
+    """Return the running VibeNVR backend version.
+
+    Exposes the version read from package.json at startup so clients,
+    update checks, and support tooling can query the server version
+    directly instead of relying on the frontend bundle's copy.
+    """
+    return {"version": VERSION}
