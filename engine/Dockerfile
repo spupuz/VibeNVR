@@ -100,4 +100,6 @@ RUN python3 download_models.py && rm download_models.py
 
 EXPOSE 8000
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)" || exit 1
+
 CMD ["python3", "main.py"]
