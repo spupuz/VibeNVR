@@ -1,4 +1,5 @@
 import os
+import posixpath
 import paramiko
 import utils
 import logging
@@ -73,10 +74,27 @@ def upload_file(profile, src_path, dest_path_suffix):
                 logger.error(f"SFTP Upload completely failed after 3 attempts: {e}")
                 return None
 
+def _resolve_safe_remote_path(profile, remote_path: str):
+    """Normalize remote_path and ensure it stays within profile.sftp_remote_path."""
+    if not remote_path or "\x00" in remote_path:
+        return None
+    base_remote = posixpath.normpath("/" + (profile.sftp_remote_path or "/").lstrip("/"))
+    # Strip leading slashes from remote_path only if it is relative; otherwise normalize directly
+    norm_remote = posixpath.normpath("/" + remote_path.lstrip("/"))
+    if posixpath.commonpath([norm_remote, base_remote]) != base_remote:
+        return None
+    return norm_remote
+
+
 def download_file(profile, remote_path, local_path):
     """Downloads a file from SFTP to a local path with retry logic."""
     if not utils.is_safe_host(profile.sftp_host):
         logger.error(f"SFTP Download aborted: Unsafe host {profile.sftp_host}")
+        return False
+
+    safe_remote_path = _resolve_safe_remote_path(profile, remote_path)
+    if not safe_remote_path:
+        logger.warning(f"Security Alert (SFTP): Blocked download outside base path for profile {getattr(profile, 'id', 'unknown')}")
         return False
 
     if _check_circuit_breaker(profile.sftp_host, profile.sftp_port):
@@ -92,7 +110,7 @@ def download_file(profile, remote_path, local_path):
             transport.connect(username=profile.sftp_username, password=password)
             sftp = paramiko.SFTPClient.from_transport(transport)
             
-            sftp.get(remote_path, local_path)
+            sftp.get(safe_remote_path, local_path)
             sftp.close()
             transport.close()
             return True

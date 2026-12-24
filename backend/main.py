@@ -446,12 +446,51 @@ app.include_router(oauth.router)
 
 from fastapi.responses import FileResponse
 import os
+import posixpath
 
 # Secure media serving
+def _is_inside_dir(path: str, directory: str) -> bool:
+    try:
+        abs_path = os.path.realpath(path)
+        abs_dir = os.path.realpath(directory)
+        return os.path.commonpath([abs_path, abs_dir]) == abs_dir
+    except ValueError:
+        return False
+
+def _is_sensitive_data_path(full_path: str) -> bool:
+    """Block sensitive system files and directories from being served via /media."""
+    blocked_dirs = ["/data/logs", "/data/cache"]
+    for bdir in blocked_dirs:
+        if _is_inside_dir(full_path, bdir):
+            return True
+    real_path = os.path.realpath(full_path)
+    if real_path == os.path.realpath("/data/sftp_encryption.key"):
+        return True
+    if _is_inside_dir(full_path, "/data"):
+        base_name = os.path.basename(real_path).lower()
+        if base_name.endswith((".db", ".db-wal", ".db-shm", ".db-journal")):
+            return True
+    return False
+
+def _check_viewer_media_access(db, user, candidate_paths: list) -> None:
+    """Enforce restrict_camera_access for viewer accounts on /media."""
+    if not (user.role == "viewer" and user.restrict_camera_access):
+        return
+    import crud
+    allowed_ids = crud.get_allowed_camera_ids_for_user(db, user.id, permission="replay")
+    if allowed_ids is None:
+        return
+    event = db.query(models.Event).filter(
+        (models.Event.file_path.in_(candidate_paths)) |
+        (models.Event.thumbnail_path.in_(candidate_paths))
+    ).first()
+    if not event or event.camera_id not in allowed_ids:
+        raise HTTPException(status_code=403, detail="Not authorized to access this media")
+
 @app.get("/media/{file_path:path}")
 async def get_secure_media(file_path: str, request: Request, token: Optional[str] = None):
-    # Debug cookies
-    logging.debug(f"DEBUG Media: Request cookies for {file_path}: {request.cookies}")
+    # Log only cookie names at debug level, never raw cookie values
+    logging.debug(f"DEBUG Media: Request cookie keys for {file_path}: {list(request.cookies.keys())}")
 
     # Try X-API-Key, query param, then cookie
     x_api_key = request.headers.get("x-api-key")
@@ -463,7 +502,7 @@ async def get_secure_media(file_path: str, request: Request, token: Optional[str
     try:
         # Release DB connection early
         with database.get_db_ctx() as db:
-            await auth_service.get_user_from_token(media_token, db)
+            current_user = await auth_service.get_user_from_token(media_token, db)
     except Exception as e:
         logging.error(f"Media Auth Fail: Invalid token for {file_path} - {str(e)}")
         raise HTTPException(status_code=401, detail="Invalid media authentication")
@@ -481,23 +520,36 @@ async def get_secure_media(file_path: str, request: Request, token: Optional[str
             profile_id = int(profile_id_str)
             remote_path = sftp_uri.split(f"sftp://{profile_id}")[1]
             
+            import sftp_client
+            import crud
+            with database.get_db_ctx() as db:
+                profile = crud.get_storage_profile(db, profile_id)
+                if not profile:
+                    raise HTTPException(status_code=404, detail="SFTP profile not found")
+                safe_remote_path = sftp_client._resolve_safe_remote_path(profile, remote_path)
+                if not safe_remote_path:
+                    logging.warning(f"Security Alert (SFTP Media): Blocked path outside base for profile {profile_id} by user {current_user.username}")
+                    raise HTTPException(status_code=403, detail="Access denied")
+                normalized_sftp_uri = f"sftp://{profile_id}{safe_remote_path}"
+                _check_viewer_media_access(db, current_user, [sftp_uri, normalized_sftp_uri])
+
             cache_dir = "/data/cache/sftp"
             os.makedirs(cache_dir, exist_ok=True)
             import hashlib
-            safe_name = hashlib.sha256(remote_path.encode()).hexdigest()[:16] + "_" + os.path.basename(remote_path)
+            safe_name = hashlib.sha256(normalized_sftp_uri.encode()).hexdigest()[:16] + "_" + os.path.basename(safe_remote_path)
             local_tmp = os.path.join(cache_dir, safe_name)
             
             if not os.path.exists(local_tmp):
-                import sftp_client
-                import crud
                 with database.get_db_ctx() as db:
                     profile = crud.get_storage_profile(db, profile_id)
                     if not profile:
                         raise HTTPException(status_code=404, detail="SFTP profile not found")
-                    success = sftp_client.download_file(profile, remote_path, local_tmp)
+                    success = sftp_client.download_file(profile, safe_remote_path, local_tmp)
                     if not success:
                         raise HTTPException(status_code=404, detail="File not found on remote")
             return FileResponse(local_tmp)
+        except HTTPException:
+            raise
         except Exception as e:
             logging.error(f"Failed to serve SFTP media: {e}")
             raise HTTPException(status_code=404, detail="Media not found")
@@ -512,23 +564,21 @@ async def get_secure_media(file_path: str, request: Request, token: Optional[str
     # Re-use DB session for profile query if needed
     with database.get_db_ctx() as db:
         if not event_file_service.is_path_safe(full_path, db):
-             logger.warning(f"Security Alert (Media): Attempted access to {full_path}")
-             raise HTTPException(status_code=403, detail="Access denied")
+            logger.warning(f"Security Alert (Media): Attempted access to {full_path}")
+            raise HTTPException(status_code=403, detail="Access denied")
 
-    # RBAC for backups folder: Only allow admins to access anything in /data/backups/
-    backup_dir = os.path.abspath("/data/backups")
-    if os.path.commonpath([full_path, backup_dir]) == backup_dir:
-         # We already validated the token above, now check the user role
-         with database.get_db_ctx() as db:
-              try:
-                  target_user = await auth_service.get_user_from_token(media_token, db)
-                  if target_user.role != 'admin':
-                      logging.warning(f"Security Alert (Backups): Unauthorized access attempt to {full_path} by user {target_user.username}")
-                      raise HTTPException(status_code=403, detail="Access denied to system backups")
-              except HTTPException as e:
-                  raise e
-              except Exception:
-                  raise HTTPException(status_code=403, detail="Access denied")
+        if _is_sensitive_data_path(full_path):
+            logging.warning(f"Security Alert (Media): Blocked sensitive file access {full_path} by user {current_user.username}")
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        # RBAC for backups folder: Only allow admins to access anything in /data/backups/
+        if _is_inside_dir(full_path, "/data/backups"):
+            if current_user.role != "admin":
+                logging.warning(f"Security Alert (Backups): Unauthorized access attempt to {full_path} by user {current_user.username}")
+                raise HTTPException(status_code=403, detail="Access denied to system backups")
+        else:
+            candidate_paths = [full_path, f"/{file_path_clean}", file_path_clean]
+            _check_viewer_media_access(db, current_user, candidate_paths)
 
     if not os.path.exists(full_path):
         raise HTTPException(status_code=404, detail="File not found")
