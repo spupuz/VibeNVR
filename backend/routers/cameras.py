@@ -246,8 +246,8 @@ def read_cameras(
         cameras = crud.get_cameras(db, skip=skip, limit=limit, allowed_camera_ids=allowed_ids)
 
     is_federation = request.headers.get("x-federation-proxy") == "true"
-    if is_token and not is_federation:
-        # Return sanitized summary for 3rd party integrations
+    if (is_token and not is_federation) or user.role != "admin":
+        # Return sanitized summary for non-admin sessions and 3rd party API tokens
         return [schemas.CameraSummary.model_validate(c) for c in cameras]
     return [schemas.Camera.model_validate(c) for c in cameras]
 
@@ -276,8 +276,8 @@ def read_camera(
             )
 
     is_federation = request.headers.get("x-federation-proxy") == "true"
-    if is_token and not is_federation:
-        # Return sanitized summary for 3rd party integrations
+    if (is_token and not is_federation) or user.role != "admin":
+        # Return sanitized summary for non-admin sessions and 3rd party API tokens
         return schemas.CameraSummary.model_validate(db_camera)
     return schemas.Camera.model_validate(db_camera)
 

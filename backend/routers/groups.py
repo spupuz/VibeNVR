@@ -25,8 +25,8 @@ def read_groups(request: Request, skip: int = 0, limit: int = 100, db: Session =
     groups = crud.get_groups(db, skip=skip, limit=limit, allowed_group_ids=allowed_group_ids)
 
     is_federation = request.headers.get("x-federation-proxy") == "true"
-    if is_token and not is_federation:
-        # Return sanitized groups (masking camera details)
+    if (is_token and not is_federation) or user.role != "admin":
+        # Return sanitized groups (masking camera details) for non-admin sessions and 3rd party API tokens
         return [schemas.CameraGroupSummary.model_validate(g) for g in groups]
     return [schemas.CameraGroup.model_validate(g) for g in groups]
 
@@ -47,8 +47,8 @@ def read_group(group_id: int, request: Request, db: Session = Depends(database.g
             raise HTTPException(status_code=403, detail="Not authorized to view this group")
     
     is_federation = request.headers.get("x-federation-proxy") == "true"
-    if is_token and not is_federation:
-        # Return sanitized group
+    if (is_token and not is_federation) or user.role != "admin":
+        # Return sanitized group for non-admin sessions and 3rd party API tokens
         return schemas.CameraGroupSummary.model_validate(db_group)
     return schemas.CameraGroup.model_validate(db_group)
 
