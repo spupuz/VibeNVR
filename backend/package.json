@@ -1,7 +1,7 @@
 {
   "name": "vibenvr-backend",
   "private": true,
-  "version": "1.37.7",
+  "version": "1.37.8",
   "description": "Backend API for VibeNVR",
   "license": "MIT",
   "main": "main.py"
