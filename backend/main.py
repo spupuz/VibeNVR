@@ -8,7 +8,7 @@ import threading
 from typing import Optional
 
 import requests
-from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
+from fastapi import FastAPI, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -650,8 +650,8 @@ async def health_check(background_tasks: BackgroundTasks):
 
 
 @app.get("/version")
-def get_version():
-    """Return the running VibeNVR backend version.
+def get_version(current_user: models.User = Depends(auth_service.get_current_user)):
+    """Return the running VibeNVR backend version for authenticated users.
 
     Exposes the version read from package.json at startup so clients,
     update checks, and support tooling can query the server version
