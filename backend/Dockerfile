@@ -33,4 +33,4 @@ RUN pip install --no-cache-dir --upgrade pip wheel setuptools && \
 COPY frontend/package.json .
 COPY backend/ .
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000", "--reload"]
+CMD ["/bin/sh", "./entrypoint.sh"]
