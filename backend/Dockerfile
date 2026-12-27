@@ -33,4 +33,6 @@ RUN pip install --no-cache-dir --upgrade pip wheel setuptools && \
 COPY frontend/package.json .
 COPY backend/ .
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD python3 -c "import urllib.request,sys; urllib.request.urlopen('http://localhost:5000/health', timeout=2)" || exit 1
+
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000", "--reload"]
