@@ -335,21 +335,28 @@ async def download_event(event_id: int, request: Request, background_tasks: Back
                 
                 import sftp_client
                 import tempfile
-                
+
+                safe_remote_path = sftp_client._resolve_safe_remote_path(profile, remote_path)
+                if not safe_remote_path:
+                    logger.warning(f"Security Alert (SFTP Download): Blocked path outside base for profile {profile_id}")
+                    raise HTTPException(status_code=403, detail="Access denied")
+
                 tmp_dir = "/data/cache/sftp"
                 os.makedirs(tmp_dir, exist_ok=True)
                 
                 # We need a stable temp name to avoid re-downloading if possible, but for now unique
-                fd, local_tmp = tempfile.mkstemp(dir=tmp_dir, suffix=os.path.basename(remote_path))
+                fd, local_tmp = tempfile.mkstemp(dir=tmp_dir, suffix=os.path.basename(safe_remote_path))
                 os.close(fd)
                 
-                success = sftp_client.download_file(profile, remote_path, local_tmp)
+                success = sftp_client.download_file(profile, safe_remote_path, local_tmp)
                 if not success:
                     raise HTTPException(status_code=500, detail="Failed to download remote file")
                     
                 file_path = local_tmp
             finally:
                 db.close()
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Error serving SFTP file {file_path}: {e}")
             raise HTTPException(status_code=500, detail="SFTP file access error")
@@ -414,17 +421,24 @@ async def get_event_playback(
                 import sftp_client
                 import tempfile
 
+                safe_remote_path = sftp_client._resolve_safe_remote_path(profile, remote_path)
+                if not safe_remote_path:
+                    logger.warning(f"Security Alert (SFTP Playback): Blocked path outside base for profile {profile_id}")
+                    raise HTTPException(status_code=403, detail="Access denied")
+
                 tmp_dir = "/data/cache/sftp"
                 os.makedirs(tmp_dir, exist_ok=True)
-                fd, local_tmp = tempfile.mkstemp(dir=tmp_dir, suffix=os.path.basename(remote_path))
+                fd, local_tmp = tempfile.mkstemp(dir=tmp_dir, suffix=os.path.basename(safe_remote_path))
                 os.close(fd)
 
-                success = sftp_client.download_file(profile, remote_path, local_tmp)
+                success = sftp_client.download_file(profile, safe_remote_path, local_tmp)
                 if not success:
                     raise HTTPException(status_code=500, detail="Failed to download remote file")
                 file_path = local_tmp
             finally:
                 db.close()
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Error serving SFTP file {file_path}: {e}")
             raise HTTPException(status_code=500, detail="SFTP file access error")
@@ -479,6 +493,13 @@ async def probe_event(
     file_path = access_result["file_path"]
     from storage_service import translate_path
     file_path = translate_path(file_path)
+
+    db = database.SessionLocal()
+    try:
+        if not event_file_service.is_path_safe(file_path, db):
+            raise HTTPException(status_code=403, detail="Access denied")
+    finally:
+        db.close()
 
     if not file_path or not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found on disk")

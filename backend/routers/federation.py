@@ -130,8 +130,18 @@ async def proxy_websocket_to_node(
         from auth_service import get_current_user_from_query
         # Validate the token on the master node
         user = await get_current_user_from_query(token, db)
-    except Exception as e:
+    except Exception:
         await websocket.close(code=1008, reason="Invalid token")
         return
 
-    await proxy_websocket(node.url, node.api_token, path, websocket)
+    # Strict path allowlist & RBAC: prevent restricted viewers from proxying arbitrary WS paths
+    import re
+    clean_path = path.lstrip("/")
+    if ".." in clean_path or not re.fullmatch(r"cameras/\d+/ws", clean_path):
+        await websocket.close(code=1008, reason="Forbidden WebSocket proxy path")
+        return
+    if user.role == "viewer" and user.restrict_camera_access:
+        await websocket.close(code=1008, reason="Restricted viewer cannot proxy federated streams")
+        return
+
+    await proxy_websocket(node.url, node.api_token, clean_path, websocket)
