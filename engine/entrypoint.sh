@@ -37,7 +37,7 @@ fi
 if [ -x /usr/local/bin/go2rtc ]; then
     (
         while true; do
-            /usr/local/bin/go2rtc
+            /usr/local/bin/go2rtc 2>&1 | sed -u -E 's#([a-zA-Z][a-zA-Z0-9+.-]*://)([^:@[:space:]]+):([^@[:space:]]+)@#\1\2:***@#g'
             log "go2rtc exited, restarting in 3s..."
             sleep 3
         done
