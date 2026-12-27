@@ -196,12 +196,15 @@ export const MotionTab = ({ newCamera, setNewCamera, globalSettings }) => {
                                 <div key={day} className={`grid grid-cols-12 gap-2 items-start text-sm ${!isActive ? 'opacity-50' : ''}`}>
                                     <div className="col-span-4 flex items-center space-x-2 pt-1">
                                         <input
+                                            id={key}
                                             type="checkbox"
                                             className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                                             checked={isActive}
                                             onChange={(e) => setNewCamera({ ...newCamera, [key]: e.target.checked })}
                                         />
-                                        <span className="font-medium w-20">{t(`cameras.day_${dayLower}`, day)}</span>
+                                        <label htmlFor={key} className="font-medium w-20 cursor-pointer select-none">
+                                            {t(`cameras.day_${dayLower}`, day)}
+                                        </label>
                                     </div>
                                     <div className="col-span-8 space-y-1.5">
                                         {windows.map((win, idx) => {
