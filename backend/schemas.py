@@ -54,7 +54,7 @@ def _validate_onvif_host(value: Optional[str]) -> Optional[str]:
         for res in socket.getaddrinfo(hostname, None):
             ip = ipaddress.ip_address(res[4][0])
             if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved:
-                raise ValueError(f'ONVIF host cannot target internal or restricted IP ranges ({ip_str if False else res[4][0]})')
+                raise ValueError(f'ONVIF host cannot target internal or restricted IP ranges ({ip})')
     except socket.gaierror:
         pass
     return value
