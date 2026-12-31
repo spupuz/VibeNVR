@@ -38,6 +38,26 @@ class TestVisionLLMConfig(BaseModel):
             raise ValueError(f'Invalid or unsafe URL: {self.base_url}')
         return self
 
+
+def _validate_onvif_host(value: Optional[str]) -> Optional[str]:
+    """Block SSRF via ONVIF host: reject loopback/internal/restricted IPs."""
+    if not value:
+        return value
+    from urllib.parse import urlparse
+    import socket, ipaddress
+    hostname = urlparse(value).hostname if '://' in value else value
+    if not hostname:
+        return value
+    if hostname.lower() in ('localhost', 'loopback', '::1', '127.0.0.1', '0.0.0.0'):
+        raise ValueError('ONVIF host cannot target localhost')
+    try:
+        for res in socket.getaddrinfo(hostname, None):
+            ip = ipaddress.ip_address(res[4][0])
+            if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                raise ValueError(f'ONVIF host cannot target internal or restricted IP ranges ({ip_str if False else res[4][0]})')
+    except socket.gaierror:
+        pass
+    return value
 class CameraBase(BaseModel):
     name: str
     rtsp_url: str
@@ -68,40 +88,7 @@ class CameraBase(BaseModel):
     @field_validator('onvif_host')
     @classmethod
     def validate_onvif_host(cls, value: Optional[str]) -> Optional[str]:
-        """Validate ONVIF host to prevent SSRF - block loopback/internal IPs."""
-        if not value:
-            return value
-        from urllib.parse import urlparse
-        import socket
-        import ipaddress
-        
-        # Extract hostname from URL if full URL provided
-        if '://' in value:
-            parsed = urlparse(value)
-            hostname = parsed.hostname
-        else:
-            hostname = value
-            
-        if not hostname:
-            return value
-            
-        # Block localhost explicitly
-        if hostname.lower() in ('localhost', 'loopback', '::1', '127.0.0.1', '0.0.0.0'):
-            raise ValueError('ONVIF host cannot target localhost')
-            
-        # Resolve and check IP ranges
-        try:
-            addr_info = socket.getaddrinfo(hostname, None)
-            for res in addr_info:
-                ip_str = res[4][0]
-                ip = ipaddress.ip_address(ip_str)
-                if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved:
-                    raise ValueError(f'ONVIF host cannot target internal or restricted IP ranges ({ip_str})')
-        except socket.gaierror:
-            # DNS resolution failed - allow but validation will happen at connection time
-            pass
-            
-        return value
+        return _validate_onvif_host(value)
 
     onvif_username: Optional[str] = None
     onvif_password: Optional[str] = None
@@ -678,40 +665,7 @@ class CameraUpdate(BaseModel):
     @field_validator('onvif_host')
     @classmethod
     def validate_onvif_host(cls, value: Optional[str]) -> Optional[str]:
-        """Validate ONVIF host to prevent SSRF - block loopback/internal IPs."""
-        if not value:
-            return value
-        from urllib.parse import urlparse
-        import socket
-        import ipaddress
-        
-        # Extract hostname from URL if full URL provided
-        if '://' in value:
-            parsed = urlparse(value)
-            hostname = parsed.hostname
-        else:
-            hostname = value
-            
-        if not hostname:
-            return value
-            
-        # Block localhost explicitly
-        if hostname.lower() in ('localhost', 'loopback', '::1', '127.0.0.1', '0.0.0.0'):
-            raise ValueError('ONVIF host cannot target localhost')
-            
-        # Resolve and check IP ranges
-        try:
-            addr_info = socket.getaddrinfo(hostname, None)
-            for res in addr_info:
-                ip_str = res[4][0]
-                ip = ipaddress.ip_address(ip_str)
-                if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved:
-                    raise ValueError(f'ONVIF host cannot target internal or restricted IP ranges ({ip_str})')
-        except socket.gaierror:
-            # DNS resolution failed - allow but validation will happen at connection time
-            pass
-            
-        return value
+        return _validate_onvif_host(value)
 
     onvif_port: Optional[int] = None
     onvif_username: Optional[str] = None
