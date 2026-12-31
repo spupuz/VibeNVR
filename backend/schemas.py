@@ -48,7 +48,7 @@ def _validate_onvif_host(value: Optional[str]) -> Optional[str]:
     hostname = urlparse(value).hostname if '://' in value else value
     if not hostname:
         return value
-    if hostname.lower() in ('localhost', 'loopback', '::1', '127.0.0.1', '0.0.0.0'):
+    if hostname.lower() in ('localhost', 'loopback', '::1', '127.0.0.1', '0.0.0.0'):  # nosec B104
         raise ValueError('ONVIF host cannot target localhost')
     try:
         for res in socket.getaddrinfo(hostname, None):
